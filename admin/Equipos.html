@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1.0">
+  <title>Equipos — Arena de Gallos</title>
+  <link rel="stylesheet" href="../css/styles.css">
+  <style>
+    .teams-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(290px,1fr)); gap:1rem; }
+    .team-card { background:var(--gris-card); border:1px solid var(--gris-border); border-radius:3px; overflow:hidden; transition:border-color 0.18s; }
+    .team-card:hover { border-color:rgba(212,160,23,0.25); }
+    .team-card-head {
+      padding:0.9rem 1rem; border-bottom:1px solid var(--gris-border);
+      display:flex; align-items:center; justify-content:space-between;
+    }
+    .team-name { font-family:'Oswald',sans-serif; font-size:1.05rem; font-weight:600; letter-spacing:1px; }
+    .team-meta { font-size:0.75rem; color:var(--texto-dim); margin-top:0.2rem; }
+    .team-body { padding:0.9rem 1rem; }
+    .gallo-row {
+      display:flex; align-items:center; justify-content:space-between;
+      padding:0.45rem 0; border-bottom:1px solid rgba(38,38,38,0.5);
+      font-size:0.86rem;
+    }
+    .gallo-row:last-of-type { border-bottom:none; }
+    .gallo-anillo { font-family:'Oswald',sans-serif; color:var(--oro); font-size:0.8rem; }
+    .gallo-peso { color:var(--texto-dim); }
+    .empty-gallos { padding:0.5rem 0; font-size:0.82rem; color:var(--texto-dim); text-align:center; }
+    .add-gallo-btn { margin-top:0.7rem; border-top:1px solid var(--gris-border); padding-top:0.7rem; }
+
+    /* quick-add equipo inline */
+    .inline-add { display:flex; gap:0.6rem; align-items:flex-end; }
+    .inline-add .form-group { flex:1; margin:0; }
+  </style>
+</head>
+<body class="bg-main">
+<div id="toast-wrap"></div>
+<div class="admin-layout">
+  <div id="sidebar-host"></div>
+
+  <main class="admin-main">
+    <div class="page-header">
+      <div>
+        <div class="page-title">Equipos &amp; Gallos</div>
+        <div class="page-desc">Registra equipos y sus gallos con anillo y peso. Tolerancia de emparejamiento: <strong class="text-oro">±80 g</strong></div>
+      </div>
+    </div>
+
+    <!-- Agregar equipo -->
+    <div class="card card-accent mb-3">
+      <div class="text-xs text-dim tracking-wide font-oswald mb-2">NUEVO EQUIPO</div>
+      <div class="inline-add">
+        <div class="form-group">
+          <label>Nombre del equipo</label>
+          <input class="form-control" id="inp-equipo-nombre" type="text" placeholder="Ej: Los Guerreros" onkeydown="if(event.key==='Enter')guardarEquipo()">
+        </div>
+        <button class="btn btn-oro" onclick="guardarEquipo()">+ AGREGAR EQUIPO</button>
+      </div>
+    </div>
+
+    <!-- Grid de equipos -->
+    <div class="teams-grid" id="teams-grid"></div>
+    <div id="empty-msg" class="text-center text-dim font-oswald tracking-wide" style="padding:3rem;display:none">
+      SIN EQUIPOS REGISTRADOS — AGREGA EL PRIMERO ARRIBA
+    </div>
+  </main>
+</div>
+
+<!-- Modal: Agregar Gallo -->
+<div class="modal-bg" id="modal-gallo">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3 id="modal-gallo-title">Agregar Gallo</h3>
+      <button class="modal-close" onclick="closeModal('modal-gallo')">✕</button>
+    </div>
+    <input type="hidden" id="m-equipo-id">
+    <div class="alert alert-error" id="err-gallo"></div>
+
+    <div class="form-group">
+      <label>Número de Anillo</label>
+      <input class="form-control" id="m-anillo" type="text" placeholder="Ej: A-001">
+    </div>
+    <div class="grid-2">
+      <div class="form-group">
+        <label>Kilogramos</label>
+        <input class="form-control" id="m-kg" type="number" placeholder="2" min="0" step="1">
+      </div>
+      <div class="form-group">
+        <label>Gramos adicionales</label>
+        <input class="form-control" id="m-g" type="number" placeholder="150" min="0" max="999" step="10">
+      </div>
+    </div>
+    <div class="alert alert-info show" style="margin-bottom:1rem">
+      💡 Ejemplo: 2 kg + 150 g = peso total <strong>2 kg 150 g</strong>
+    </div>
+    <button class="btn btn-oro btn-full" onclick="guardarGallo()">✓ REGISTRAR GALLO</button>
+  </div>
+</div>
+
+<!-- Modal: Confirmar eliminar equipo -->
+<div class="modal-bg" id="modal-del-equipo">
+  <div class="modal-box" style="max-width:360px;text-align:center">
+    <div class="modal-header" style="justify-content:center">
+      <h3 style="color:var(--rojo-bright)">Eliminar Equipo</h3>
+    </div>
+    <p class="text-sm text-dim mb-2">¿Eliminar <strong id="del-equipo-nombre" class="text-texto"></strong> y todos sus gallos? Esta acción no se puede deshacer.</p>
+    <input type="hidden" id="del-equipo-id">
+    <div class="flex gap-sm justify-center mt-2">
+      <button class="btn btn-ghost" onclick="closeModal('modal-del-equipo')">Cancelar</button>
+      <button class="btn btn-rojo" onclick="confirmarEliminarEquipo()">SÍ, ELIMINAR</button>
+    </div>
+  </div>
+</div>
+
+<script src="../js/db.js"></script>
+<script src="../js/sidebar.js"></script>
+<script>
+  const session = requireAuth('admin');
+  injectSidebar('equipos');
+
+  function render() {
+    const state = DB.load();
+    const grid  = document.getElementById('teams-grid');
+    const empty = document.getElementById('empty-msg');
+
+    if (state.equipos.length === 0) {
+      grid.innerHTML = '';
+      empty.style.display = 'block';
+      return;
+    }
+    empty.style.display = 'none';
+
+    grid.innerHTML = state.equipos.map(eq => `
+      <div class="team-card">
+        <div class="team-card-head">
+          <div>
+            <div class="team-name">${eq.nombre}</div>
+            <div class="team-meta">${eq.gallos.length} gallo${eq.gallos.length!==1?'s':''} · <span class="text-oro">${eq.puntos} pts</span> · ${eq.victorias}V-${eq.derrotas}D</div>
+          </div>
+          <button class="btn btn-ghost btn-sm" onclick="pedirEliminarEquipo(${eq.id},'${eq.nombre.replace(/'/g,"\\'")}')">🗑</button>
+        </div>
+        <div class="team-body">
+          ${eq.gallos.length === 0
+            ? '<div class="empty-gallos">Sin gallos registrados</div>'
+            : eq.gallos.map(g => `
+              <div class="gallo-row">
+                <div>
+                  <span class="gallo-anillo">🏷 ${g.anillo}</span>
+                  <span class="badge badge-${g.estado==='disponible'?'verde':g.estado==='terminado'?'gris':'oro'}" style="margin-left:0.35rem">${g.estado}</span>
+                </div>
+                <div class="flex items-center gap-xs">
+                  <span class="gallo-peso">${pesoFmt(g.peso)}</span>
+                  <button class="btn btn-ghost btn-sm" style="padding:0.15rem 0.4rem;font-size:0.65rem" onclick="eliminarGallo(${eq.id},${g.id})">✕</button>
+                </div>
+              </div>`).join('')
+          }
+          <div class="add-gallo-btn">
+            <button class="btn btn-dark btn-sm w-full" onclick="abrirModalGallo(${eq.id},'${eq.nombre.replace(/'/g,"\\'")}')">+ Agregar Gallo</button>
+          </div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function guardarEquipo() {
+    const nombre = document.getElementById('inp-equipo-nombre').value.trim();
+    if (!nombre) { toast('Escribe el nombre del equipo', 'error'); return; }
+    const state = DB.load();
+    if (state.equipos.find(e => e.nombre.toLowerCase()===nombre.toLowerCase())) {
+      toast('Ya existe un equipo con ese nombre', 'error'); return;
+    }
+    state.equipos.push({ id:state.nextEquipoId++, nombre, gallos:[], puntos:0, victorias:0, derrotas:0 });
+    DB.save(state);
+    document.getElementById('inp-equipo-nombre').value = '';
+    render();
+    toast(`Equipo "${nombre}" registrado ✓`, 'success');
+  }
+
+  function abrirModalGallo(equipoId, equipoNombre) {
+    document.getElementById('m-equipo-id').value  = equipoId;
+    document.getElementById('modal-gallo-title').textContent = `Agregar gallo — ${equipoNombre}`;
+    document.getElementById('m-anillo').value = '';
+    document.getElementById('m-kg').value    = '';
+    document.getElementById('m-g').value     = '';
+    document.getElementById('err-gallo').classList.remove('show');
+    openModal('modal-gallo');
+    setTimeout(() => document.getElementById('m-anillo').focus(), 100);
+  }
+
+  function guardarGallo() {
+    const equipoId = parseInt(document.getElementById('m-equipo-id').value);
+    const anillo   = document.getElementById('m-anillo').value.trim().toUpperCase();
+    const kg       = parseFloat(document.getElementById('m-kg').value) || 0;
+    const g        = parseFloat(document.getElementById('m-g').value)  || 0;
+    const err      = document.getElementById('err-gallo');
+    err.classList.remove('show');
+
+    if (!anillo) { err.textContent='Ingresa el número de anillo.'; err.classList.add('show'); return; }
+    if (kg<=0 && g<=0) { err.textContent='Ingresa un peso mayor a 0.'; err.classList.add('show'); return; }
+    const pesoTotal = Math.round(kg*1000 + g);
+
+    const state = DB.load();
+    const equipo = state.equipos.find(e => e.id===equipoId);
+    if (equipo.gallos.find(gg => gg.anillo===anillo)) {
+      err.textContent='Ese número de anillo ya existe en este equipo.'; err.classList.add('show'); return;
+    }
+    equipo.gallos.push({ id: Date.now(), anillo, peso: pesoTotal, estado:'disponible' });
+    DB.save(state);
+    closeModal('modal-gallo');
+    render();
+    toast(`Gallo ${anillo} (${pesoFmt(pesoTotal)}) registrado ✓`, 'success');
+  }
+
+  function eliminarGallo(equipoId, galloId) {
+    const state = DB.load();
+    const equipo = state.equipos.find(e => e.id===equipoId);
+    equipo.gallos = equipo.gallos.filter(g => g.id !== galloId);
+    DB.save(state);
+    render();
+    toast('Gallo eliminado', 'error');
+  }
+
+  function pedirEliminarEquipo(id, nombre) {
+    document.getElementById('del-equipo-id').value = id;
+    document.getElementById('del-equipo-nombre').textContent = nombre;
+    openModal('modal-del-equipo');
+  }
+  function confirmarEliminarEquipo() {
+    const id = parseInt(document.getElementById('del-equipo-id').value);
+    const state = DB.load();
+    state.equipos = state.equipos.filter(e => e.id!==id);
+    DB.save(state);
+    closeModal('modal-del-equipo');
+    render();
+    toast('Equipo eliminado', 'error');
+  }
+
+  // Enter en modal gallo
+  document.addEventListener('keydown', e => {
+    if (e.key==='Enter' && document.getElementById('modal-gallo').classList.contains('open')) guardarGallo();
+  });
+
+  render();
+</script>
+</body>
+</html>

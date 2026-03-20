@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1.0">
+  <title>Arena de Gallos — Iniciar Sesión</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <style>
+    body { display:flex; align-items:center; justify-content:center; min-height:100vh; position:relative; overflow:hidden; }
+
+    /* fondo decorativo */
+    .bg-deco {
+      position:fixed; inset:0; pointer-events:none;
+      background:
+        radial-gradient(ellipse at 15% 60%, rgba(192,57,43,0.12) 0%, transparent 45%),
+        radial-gradient(ellipse at 85% 40%, rgba(26,122,60,0.12) 0%, transparent 45%),
+        radial-gradient(ellipse at center, #120f08 0%, #080808 100%);
+    }
+    .bg-deco-grid {
+      position:fixed; inset:0; pointer-events:none;
+      background-image:
+        linear-gradient(rgba(212,160,23,0.02) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(212,160,23,0.02) 1px, transparent 1px);
+      background-size:50px 50px;
+    }
+    .center-line {
+      position:fixed; left:50%; top:0; bottom:0; width:1px; transform:translateX(-50%);
+      background:linear-gradient(180deg, transparent 0%, rgba(212,160,23,0.2) 25%, rgba(212,160,23,0.2) 75%, transparent 100%);
+      pointer-events:none;
+    }
+
+    /* contenedor */
+    .login-wrap { position:relative; z-index:1; width:100%; max-width:420px; padding:1.5rem; }
+
+    /* header */
+    .login-head { text-align:center; margin-bottom:2rem; }
+    .rooster-anim { font-size:3.8rem; display:block; animation:gallofloat 3s ease-in-out infinite; }
+    @keyframes gallofloat { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-9px)} }
+    .main-title {
+      font-family:'Bebas Neue',sans-serif;
+      font-size:clamp(2.4rem,8vw,3.8rem);
+      color:var(--oro);
+      letter-spacing:5px;
+      line-height:1;
+      text-shadow:0 0 35px rgba(212,160,23,0.35);
+    }
+    .main-sub {
+      font-family:'Oswald',sans-serif;
+      font-size:0.7rem;
+      letter-spacing:8px;
+      color:var(--texto-dim);
+      text-transform:uppercase;
+      margin-top:0.4rem;
+    }
+
+    /* card */
+    .login-card {
+      background:rgba(18,15,10,0.95);
+      border:1px solid var(--gris-border);
+      border-radius:4px;
+      padding:2rem;
+      backdrop-filter:blur(16px);
+      box-shadow:0 30px 60px rgba(0,0,0,0.55);
+      position:relative;
+      overflow:hidden;
+    }
+    .login-card::before {
+      content:''; position:absolute; top:0;left:0;right:0; height:3px;
+      background:linear-gradient(90deg,var(--rojo),var(--oro),var(--verde));
+    }
+
+    /* Botones rápidos de demo */
+    .demo-row { display:flex; gap:0.4rem; flex-wrap:wrap; }
+    .demo-btn {
+      font-family:'Oswald',sans-serif; font-size:0.68rem; letter-spacing:1px;
+      padding:0.3rem 0.7rem; border:1px solid var(--gris-border);
+      background:#1a1a1a; color:var(--texto-dim); border-radius:2px;
+      cursor:pointer; transition:all 0.15s;
+    }
+    .demo-btn:hover { border-color:var(--oro); color:var(--oro); }
+  </style>
+</head>
+<body>
+  <div class="bg-deco"></div>
+  <div class="bg-deco-grid"></div>
+  <div class="center-line"></div>
+  <div id="toast-wrap"></div>
+
+  <div class="login-wrap">
+    <div class="login-head">
+      <span class="rooster-anim">🐓</span>
+      <div class="main-title">Arena de Gallos</div>
+      <div class="main-sub">Sistema de Corridas</div>
+    </div>
+
+    <div class="login-card">
+      <div class="alert alert-error" id="err-login">Usuario o contraseña incorrectos</div>
+
+      <div class="form-group">
+        <label>Usuario</label>
+        <input class="form-control" id="inp-user" type="text" placeholder="tu_usuario" autocomplete="username">
+      </div>
+      <div class="form-group">
+        <label>Contraseña</label>
+        <input class="form-control" id="inp-pass" type="password" placeholder="••••••••" autocomplete="current-password">
+      </div>
+
+      <button class="btn btn-oro btn-full btn-lg" onclick="handleLogin()" style="margin-top:0.3rem">
+        ENTRAR →
+      </button>
+
+      <div class="flex justify-between mt-2" style="font-size:0.82rem">
+        <a href="auth/Registro.html" class="btn btn-ghost btn-sm">Crear cuenta</a>
+        <a href="auth/Olvide.html"   class="btn btn-ghost btn-sm">Olvidé mi contraseña</a>
+      </div>
+
+      <div class="divider">ACCESO RÁPIDO</div>
+
+      <div class="demo-row">
+        <button class="demo-btn" onclick="demo('admin','admin123')">👑 Admin</button>
+        <button class="demo-btn" onclick="demo('juan','123456')">👤 Juan (5k)</button>
+        <button class="demo-btn" onclick="demo('carlos','123456')">👤 Carlos (0 cr)</button>
+        <button class="demo-btn" onclick="demo('maria','123456')">👤 María (12k)</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/db.js"></script>
+  <script>
+    // Auto-redirect si ya tiene sesión
+    (function(){
+      const s = DB.getSession();
+      if (s) {
+        window.location.href = s.role==='admin' ? 'admin/equipos.html' : 'user/arena.html';
+      }
+    })();
+
+    function handleLogin() {
+      const username = document.getElementById('inp-user').value.trim();
+      const password = document.getElementById('inp-pass').value;
+      const err = document.getElementById('err-login');
+      err.classList.remove('show');
+
+      const state = DB.load();
+      const user = state.users.find(u => u.username===username && u.password===password);
+      if (!user) { err.classList.add('show'); return; }
+
+      DB.setSession(user);
+      window.location.href = user.role==='admin' ? 'admin/equipos.html' : 'user/arena.html';
+    }
+
+    function demo(user, pass) {
+      document.getElementById('inp-user').value = user;
+      document.getElementById('inp-pass').value = pass;
+      handleLogin();
+    }
+
+    document.addEventListener('keydown', e => { if(e.key==='Enter') handleLogin(); });
+  </script>
+</body>
+</html>

@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1.0">
+  <title>Control En Vivo — Arena de Gallos</title>
+  <link rel="stylesheet" href="../css/styles.css">
+  <style>
+    .vivo-layout { display:grid; grid-template-columns:320px 1fr; gap:1.5rem; align-items:start; }
+    @media(max-width:900px){ .vivo-layout { grid-template-columns:1fr; } }
+
+    /* Lista izquierda */
+    .peleas-queue { }
+    .q-item {
+      display:flex; align-items:center; justify-content:space-between;
+      background:var(--gris-card); border:1px solid var(--gris-border);
+      border-radius:3px; padding:0.75rem 0.9rem; margin-bottom:0.5rem;
+      transition:all 0.18s;
+    }
+    .q-item.is-activa { border-color:var(--oro); background:rgba(212,160,23,0.04); }
+    .q-item.is-terminada { opacity:0.5; }
+    .q-teams { font-family:'Oswald',sans-serif; font-size:0.88rem; letter-spacing:0.5px; }
+    .q-meta  { font-size:0.72rem; color:var(--texto-dim); margin-top:0.15rem; }
+
+    /* Panel derecho: pelea activa */
+    .active-card {
+      background:var(--gris-card); border:1px solid var(--gris-border);
+      border-radius:3px; padding:1.8rem; position:relative; overflow:hidden;
+    }
+    .active-card::before { content:''; position:absolute;top:0;left:0;right:0;height:2px; background:linear-gradient(90deg,var(--rojo),var(--oro),var(--verde)); }
+    .live-banner {
+      display:flex; align-items:center; justify-content:center; gap:0.6rem;
+      margin-bottom:1.5rem;
+    }
+    .live-txt { font-family:'Oswald',sans-serif; font-size:0.75rem; letter-spacing:3px; text-transform:uppercase; color:var(--rojo-bright); }
+    .pelea-label { font-family:'Bebas Neue',sans-serif; font-size:1rem; letter-spacing:3px; color:var(--texto-dim); text-align:center; margin-bottom:1.2rem; }
+
+    .vs-grid { display:grid; grid-template-columns:1fr auto 1fr; gap:1rem; align-items:center; margin-bottom:1.8rem; }
+    .lado-box {
+      border-radius:3px; padding:1.1rem;
+    }
+    .lado-box.rojo { background:rgba(192,57,43,0.1); border:1px solid rgba(192,57,43,0.3); }
+    .lado-box.verde { background:rgba(26,122,60,0.1); border:1px solid rgba(26,122,60,0.3); text-align:right; }
+    .lado-equipo { font-family:'Bebas Neue',sans-serif; font-size:1.5rem; letter-spacing:2px; line-height:1; }
+    .lado-data { font-size:0.78rem; color:var(--texto-dim); margin-top:0.4rem; }
+    .lado-pts { font-family:'Oswald',sans-serif; font-size:0.9rem; color:var(--oro); margin-top:0.3rem; }
+
+    .vs-mid { text-align:center; }
+    .vs-txt { font-family:'Bebas Neue',sans-serif; font-size:2.5rem; color:var(--texto-dim); }
+
+    /* Botones de ganador */
+    .ganador-btns { display:grid; grid-template-columns:1fr 1fr; gap:0.8rem; margin-bottom:0.8rem; }
+    .btn-ganador {
+      font-family:'Oswald',sans-serif; font-size:1rem; font-weight:700; letter-spacing:2px;
+      padding:1.1rem; border:none; border-radius:3px; cursor:pointer;
+      text-transform:uppercase; transition:all 0.18s; line-height:1.3;
+    }
+    .btn-ganador:active { transform:scale(0.97); }
+    .btn-ganador.rojo { background:var(--rojo); color:#fff; }
+    .btn-ganador.rojo:hover { background:var(--rojo-bright); box-shadow:0 0 20px rgba(192,57,43,0.4); }
+    .btn-ganador.verde { background:var(--verde); color:#fff; }
+    .btn-ganador.verde:hover { background:var(--verde-bright); box-shadow:0 0 20px rgba(26,122,60,0.4); }
+    .btn-ganador small { display:block; font-size:0.7rem; font-weight:400; opacity:0.8; margin-top:0.2rem; letter-spacing:1px; }
+    .btn-empate {
+      width:100%; font-family:'Oswald',sans-serif; font-size:0.88rem; font-weight:700; letter-spacing:2px;
+      padding:0.7rem; border:1px solid rgba(52,152,219,0.4); background:rgba(52,152,219,0.08);
+      color:#5dade2; border-radius:3px; cursor:pointer; text-transform:uppercase;
+      transition:all 0.18s;
+    }
+    .btn-empate:hover { background:rgba(52,152,219,0.15); border-color:#5dade2; }
+    .pts-info-bar {
+      background:rgba(212,160,23,0.05); border:1px solid rgba(212,160,23,0.15);
+      border-radius:3px; padding:0.55rem 0.9rem; margin-bottom:0.9rem;
+      font-size:0.72rem; color:var(--texto-dim); font-family:'Oswald',sans-serif; letter-spacing:1px;
+      display:flex; gap:1.5rem; flex-wrap:wrap;
+    }
+    .pts-info-bar strong { color:var(--oro); }
+
+    .no-activa {
+      text-align:center; padding:3rem; color:var(--texto-dim);
+      font-family:'Oswald',sans-serif; letter-spacing:2px; text-transform:uppercase; font-size:0.85rem;
+    }
+    .no-activa .icon { font-size:2.5rem; display:block; margin-bottom:0.8rem; opacity:0.3; }
+  </style>
+</head>
+<body class="bg-main">
+<div id="toast-wrap"></div>
+<div class="admin-layout">
+  <div id="sidebar-host"></div>
+
+  <main class="admin-main">
+    <div class="page-header">
+      <div>
+        <div class="page-title">Control En Vivo</div>
+        <div class="page-desc">Inicia una pelea y declara el ganador cuando termine</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:0.5rem">
+        <span class="live-dot"></span>
+        <span style="font-family:'Oswald',sans-serif;font-size:0.72rem;letter-spacing:2px;text-transform:uppercase;color:var(--rojo-bright)" id="tx-camara">TRANSMISIÓN</span>
+      </div>
+    </div>
+
+    <div class="vivo-layout">
+      <!-- Cola de peleas -->
+      <div class="peleas-queue">
+        <div class="text-xs text-dim tracking-wide font-oswald mb-2">TODAS LAS PELEAS</div>
+        <div id="queue-list">
+          <div style="text-align:center;padding:2rem;color:var(--texto-dim);font-size:0.82rem">Sin peleas armadas. Ve a <a href="armar.html" style="color:var(--oro)">Armar Peleas</a>.</div>
+        </div>
+      </div>
+
+      <!-- Panel pelea activa -->
+      <div>
+        <div class="text-xs text-dim tracking-wide font-oswald mb-2">PELEA EN CURSO</div>
+        <div id="active-panel">
+          <div class="active-card">
+            <div class="no-activa">
+              <span class="icon">🎥</span>
+              SIN PELEA ACTIVA<br>
+              <span style="font-size:0.72rem">Inicia una pelea desde la lista</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="../js/db.js"></script>
+<script src="../js/sidebar.js"></script>
+<script>
+  requireAuth('admin');
+  injectSidebar('vivo');
+
+  function getPts(state, equipoId) {
+    return state.equipos.find(e => e.id===equipoId)?.puntos ?? 0;
+  }
+
+  function render() {
+    const state  = DB.load();
+    const activa = state.peleas.find(p => p.estado==='activa');
+    renderQueue(state, activa);
+    renderActive(state, activa);
+  }
+
+  function renderQueue(state, activa) {
+    const list = document.getElementById('queue-list');
+    if (state.peleas.length === 0) {
+      list.innerHTML = `<div style="text-align:center;padding:2rem;color:var(--texto-dim);font-size:0.82rem">Sin peleas armadas. Ve a <a href="armar.html" style="color:var(--oro)">Armar Peleas</a>.</div>`;
+      return;
+    }
+    list.innerHTML = state.peleas.map(p => {
+      const isActiva    = p.estado==='activa';
+      const isTerminada = p.estado==='terminada';
+      return `
+      <div class="q-item ${isActiva?'is-activa':''} ${isTerminada?'is-terminada':''}">
+        <div style="flex:1;min-width:0">
+          <div class="q-teams">
+            <span class="text-rojo">🔴${p.ladoRojo.equipoNombre.length>12?p.ladoRojo.equipoNombre.substring(0,12)+'…':p.ladoRojo.equipoNombre}</span>
+            <span class="text-dim"> vs </span>
+            <span class="text-verde">🟢${p.ladoVerde.equipoNombre.length>12?p.ladoVerde.equipoNombre.substring(0,12)+'…':p.ladoVerde.equipoNombre}</span>
+          </div>
+          <div class="q-meta">Pelea ${p.numero} · Ronda ${p.ronda}</div>
+        </div>
+        <div style="flex-shrink:0;margin-left:0.6rem">
+          ${isActiva    ? `<span class="badge badge-oro" style="font-size:0.6rem">EN VIVO</span>` : ''}
+          ${isTerminada ? `<span class="badge badge-${p.ganador==='rojo'?'rojo':'verde'}" style="font-size:0.6rem">${p.ganador==='rojo'?'🔴':'🟢'}</span>` : ''}
+          ${p.estado==='pendiente' ? `<button class="btn btn-oro btn-sm" onclick="iniciarPelea(${p.id})">▶ INICIAR</button>` : ''}
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  function renderActive(state, activa) {
+    const panel = document.getElementById('active-panel');
+    if (!activa) {
+      panel.innerHTML = `
+        <div class="active-card">
+          <div class="no-activa">
+            <span class="icon">🎥</span>SIN PELEA ACTIVA<br>
+            <span style="font-size:0.72rem">Inicia una pelea desde la lista</span>
+          </div>
+        </div>`;
+      return;
+    }
+    const ptsR  = getPts(state, activa.ladoRojo.equipoId);
+    const ptsV  = getPts(state, activa.ladoVerde.equipoId);
+    const sc    = state.config || { ptsVictoria:3, ptsEmpate:1 };
+    panel.innerHTML = `
+      <div class="active-card">
+        <div class="live-banner">
+          <span class="live-dot"></span>
+          <span class="live-txt">En Vivo</span>
+        </div>
+        <div class="pelea-label">PELEA ${activa.numero} — RONDA ${activa.ronda}</div>
+        <div class="vs-grid">
+          <div class="lado-box rojo">
+            <div class="lado-equipo text-rojo">🔴 ${activa.ladoRojo.equipoNombre}</div>
+            <div class="lado-data">Anillo: <strong>${activa.ladoRojo.anillo}</strong><br>Peso: ${pesoFmt(activa.ladoRojo.peso)}</div>
+            <div class="lado-pts">${ptsR} pts</div>
+          </div>
+          <div class="vs-mid"><div class="vs-txt">VS</div></div>
+          <div class="lado-box verde">
+            <div class="lado-equipo text-verde">${activa.ladoVerde.equipoNombre} 🟢</div>
+            <div class="lado-data">Anillo: <strong>${activa.ladoVerde.anillo}</strong><br>Peso: ${pesoFmt(activa.ladoVerde.peso)}</div>
+            <div class="lado-pts">${ptsV} pts</div>
+          </div>
+        </div>
+        <div class="pts-info-bar">
+          <span>Victoria: <strong>+${sc.ptsVictoria} pts</strong></span>
+          <span>Empate: <strong>+${sc.ptsEmpate} pt c/u</strong></span>
+          <span>Derrota: <strong>0 pts</strong></span>
+        </div>
+        <div class="text-xs text-dim tracking-wide font-oswald text-center mb-2">DECLARAR RESULTADO</div>
+        <div class="ganador-btns">
+          <button class="btn-ganador rojo" onclick="declararGanador(${activa.id},'rojo')">
+            🔴 GANA ROJO
+            <small>${activa.ladoRojo.equipoNombre}</small>
+          </button>
+          <button class="btn-ganador verde" onclick="declararGanador(${activa.id},'verde')">
+            🟢 GANA VERDE
+            <small>${activa.ladoVerde.equipoNombre}</small>
+          </button>
+        </div>
+        <button class="btn-empate" onclick="declararGanador(${activa.id},'empate')">
+          ⚖️ EMPATE — +${sc.ptsEmpate} pt a cada equipo
+        </button>
+      </div>`;
+  }
+
+  function iniciarPelea(peleaId) {
+    const state = DB.load();
+    // Verificar que no haya otra activa
+    if (state.peleas.find(p => p.estado==='activa')) {
+      toast('Primero declara el resultado de la pelea actual', 'error'); return;
+    }
+    const pelea = state.peleas.find(p => p.id===peleaId);
+    if (!pelea) return;
+    pelea.estado = 'activa';
+    // Mensaje de sistema en chat
+    state.chat = state.chat || [];
+    state.chat.push({
+      tipo:'sistema',
+      texto:`🥊 PELEA ${pelea.numero} · RONDA ${pelea.ronda} — 🔴 ${pelea.ladoRojo.equipoNombre} vs 🟢 ${pelea.ladoVerde.equipoNombre}`,
+      ts: Date.now()
+    });
+    DB.save(state);
+    render();
+    toast(`Pelea ${pelea.numero} iniciada`, 'success');
+  }
+
+  function declararGanador(peleaId, resultado) {
+    const state = DB.load();
+    const pelea = state.peleas.find(p => p.id===peleaId);
+    if (!pelea) return;
+    pelea.estado  = 'terminada';
+    pelea.ganador = resultado; // 'rojo' | 'verde' | 'empate'
+
+    const sc = state.config || { ptsVictoria:3, ptsEmpate:1 };
+    const eqR = state.equipos.find(e => e.id===pelea.ladoRojo.equipoId);
+    const eqV = state.equipos.find(e => e.id===pelea.ladoVerde.equipoId);
+
+    if (resultado === 'empate') {
+      // Empate: cada equipo recibe ptsEmpate, apuestas devueltas via resolverApuestas
+      if (eqR) { eqR.puntos += sc.ptsEmpate; eqR.empates = (eqR.empates||0) + 1; }
+      if (eqV) { eqV.puntos += sc.ptsEmpate; eqV.empates = (eqV.empates||0) + 1; }
+      resolverApuestas(state, peleaId, 'empate'); // devuelve todo sin cobrar casa
+      state.chat = state.chat || [];
+      state.chat.push({ tipo:'sistema', texto:`⚖️ EMPATE — Pelea ${pelea.numero} · +${sc.ptsEmpate}pt c/u · apuestas devueltas al 100%`, ts:Date.now() });
+      toast(`Empate — +${sc.ptsEmpate}pt a cada equipo · apuestas devueltas`, 'success');
+    } else {
+      // Victoria/derrota — usar puntos configurados
+      const eqGana   = resultado==='rojo' ? eqR : eqV;
+      const eqPierde = resultado==='rojo' ? eqV : eqR;
+      if (eqGana)   { eqGana.puntos += sc.ptsVictoria; eqGana.victorias++; }
+      if (eqPierde)   eqPierde.derrotas++;
+      // Apuestas — sistema pool cruzado con casa 10%
+      const resAp = resolverApuestas(state, peleaId, resultado);
+      const nombre = resultado==='rojo' ? pelea.ladoRojo.equipoNombre : pelea.ladoVerde.equipoNombre;
+      state.chat = state.chat || [];
+      state.chat.push({
+        tipo:'sistema',
+        texto:`🏆 GANADOR: ${resultado==='rojo'?'🔴':'🟢'} ${nombre} (+${sc.ptsVictoria}pts) · Casa cobró: ${creditosFmt(resAp.casa)} créditos`,
+        ts:Date.now()
+      });
+      toast(`Ganador: ${resultado.toUpperCase()} · Casa: ${creditosFmt(resAp.casa)} cr`, 'success');
+    }
+
+    DB.save(state);
+    render();
+  }
+
+  // Auto-refresh cada 5 seg por si el estado cambió en otra pestaña
+  setInterval(render, 5000);
+  render();
+</script>
+</body>
+</html>

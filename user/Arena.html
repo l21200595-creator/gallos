@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1.0">
+  <title>Arena — Gallos</title>
+  <link rel="stylesheet" href="../css/styles.css">
+  <style>
+    /* LAYOUT USUARIO */
+    .user-wrap { display:flex; flex-direction:column; height:100vh; }
+
+    /* NAVBAR */
+    .u-navbar {
+      background:rgba(10,10,10,0.97); border-bottom:1px solid var(--gris-border);
+      padding:0 1.3rem; height:52px; display:flex; align-items:center;
+      justify-content:space-between; flex-shrink:0; position:sticky;top:0;z-index:50;
+      backdrop-filter:blur(10px);
+    }
+    .u-brand { font-family:'Bebas Neue',sans-serif; font-size:1.4rem; color:var(--oro); letter-spacing:3px; display:flex; align-items:center; gap:0.4rem; }
+    .u-nav { display:flex; gap:0.2rem; }
+    .u-nav-btn {
+      font-family:'Oswald',sans-serif; font-size:0.72rem; letter-spacing:1.5px; text-transform:uppercase;
+      padding:0.4rem 0.85rem; background:none; border:none; color:var(--texto-dim);
+      cursor:pointer; border-radius:2px; transition:all 0.15s; text-decoration:none;
+    }
+    .u-nav-btn:hover { color:var(--texto); background:rgba(255,255,255,0.04); }
+    .u-nav-btn.active { color:var(--oro); }
+    .u-right { display:flex; align-items:center; gap:0.8rem; }
+    .cred-pill {
+      font-family:'Oswald',sans-serif; font-size:0.82rem; letter-spacing:1px;
+      color:var(--oro); background:rgba(212,160,23,0.08); border:1px solid rgba(212,160,23,0.2);
+      padding:0.25rem 0.7rem; border-radius:20px;
+    }
+
+    /* TABS DE CONTENIDO */
+    .u-tab { display:none; flex:1; overflow:hidden; }
+    .u-tab.active { display:flex; }
+
+    /* ARENA TAB */
+    .arena-panel { flex:1; overflow-y:auto; padding:1.3rem; }
+    .chat-panel {
+      width:300px; border-left:1px solid var(--gris-border);
+      display:flex; flex-direction:column; background:var(--gris-mid); flex-shrink:0;
+    }
+    .chat-head { padding:0.8rem 1rem; border-bottom:1px solid var(--gris-border); display:flex; justify-content:space-between; align-items:center; }
+    .chat-head h3 { font-family:'Oswald',sans-serif; font-size:0.8rem; letter-spacing:2px; text-transform:uppercase; }
+    .chat-msgs { flex:1; overflow-y:auto; padding:0.7rem; display:flex; flex-direction:column; gap:0.4rem; }
+    .chat-msg {
+      background:var(--gris-card); border:1px solid var(--gris-border);
+      border-radius:2px; padding:0.45rem 0.65rem; font-size:0.82rem; border-left:2px solid var(--gris-border);
+    }
+    .chat-msg.sistema { text-align:center; background:rgba(212,160,23,0.05); border-color:rgba(212,160,23,0.2); color:var(--oro); font-family:'Oswald',sans-serif; font-size:0.72rem; letter-spacing:1px; border-left:none; }
+    .chat-msg.ap-rojo { border-left-color:var(--rojo); background:rgba(192,57,43,0.07); }
+    .chat-msg.ap-verde { border-left-color:var(--verde); background:rgba(26,122,60,0.07); }
+    .chat-msg-user { font-family:'Oswald',sans-serif; font-size:0.65rem; letter-spacing:1px; color:var(--texto-dim); margin-bottom:0.15rem; }
+    .chat-msg-user .me { color:var(--oro); }
+    .chat-ap-badge { font-family:'Oswald',sans-serif; font-size:0.68rem; margin-top:0.2rem; letter-spacing:0.5px; }
+    .chat-foot { padding:0.7rem; border-top:1px solid var(--gris-border); }
+    .chat-row { display:flex; gap:0.4rem; }
+    .chat-inp {
+      flex:1; background:var(--gris-card); border:1px solid var(--gris-border);
+      border-radius:2px; padding:0.5rem 0.7rem; color:var(--texto);
+      font-family:'Barlow Condensed',sans-serif; font-size:0.88rem; outline:none; transition:border-color 0.15s;
+    }
+    .chat-inp:focus { border-color:var(--oro); }
+    .chat-hint { font-size:0.68rem; color:var(--texto-dim); margin-top:0.4rem; line-height:1.5; }
+    .chat-hint strong { color:var(--oro); }
+
+    /* PELEA DISPLAY */
+    .pelea-display {
+      background:linear-gradient(135deg,rgba(192,57,43,0.05) 0%,transparent 40%,transparent 60%,rgba(26,122,60,0.05) 100%);
+      border:1px solid var(--gris-border); border-radius:3px; padding:1.5rem; margin-bottom:1rem;
+      position:relative; overflow:hidden;
+    }
+    .pelea-display::before { content:''; position:absolute; top:0;left:0;right:0;height:2px; background:linear-gradient(90deg,var(--rojo),rgba(212,160,23,0.3),var(--verde)); }
+    .pd-header { display:flex; justify-content:center; align-items:center; gap:1rem; margin-bottom:1.2rem; flex-wrap:wrap; }
+    .pd-badge { font-family:'Bebas Neue',sans-serif; font-size:0.85rem; color:var(--texto-dim); letter-spacing:3px; border:1px solid var(--gris-border); padding:0.2rem 0.7rem; border-radius:2px; }
+    .vs-row { display:grid; grid-template-columns:1fr auto 1fr; gap:1rem; align-items:center; }
+    .t-block { padding:0.9rem; border-radius:3px; }
+    .t-block.lado-r { background:rgba(192,57,43,0.08); border-left:3px solid var(--rojo); }
+    .t-block.lado-v { background:rgba(26,122,60,0.08); border-right:3px solid var(--verde); text-align:right; }
+    .t-name { font-family:'Bebas Neue',sans-serif; font-size:1.5rem; letter-spacing:2px; line-height:1; }
+    .t-pts { font-family:'Oswald',sans-serif; font-size:0.88rem; margin-top:0.3rem; }
+    .t-gallo { font-size:0.75rem; color:var(--texto-dim); margin-top:0.2rem; }
+    .vs-center { text-align:center; font-family:'Bebas Neue',sans-serif; font-size:2.4rem; color:var(--texto-dim); }
+
+    /* Apuestas en vivo */
+    .bet-row { display:grid; grid-template-columns:1fr 1fr; gap:0.8rem; margin-bottom:1rem; }
+    .bet-box { background:var(--gris-card); border:1px solid var(--gris-border); border-radius:3px; padding:0.9rem; text-align:center; }
+    .bet-box.lado-r { border-top:2px solid var(--rojo); }
+    .bet-box.lado-v { border-top:2px solid var(--verde); }
+    .bet-label { font-family:'Oswald',sans-serif; font-size:0.7rem; letter-spacing:2px; text-transform:uppercase; margin-bottom:0.3rem; }
+    .bet-total { font-family:'Bebas Neue',sans-serif; font-size:1.8rem; line-height:1; }
+    .bet-count { font-size:0.72rem; color:var(--texto-dim); margin-top:0.15rem; }
+
+    /* Mi apuesta */
+    .my-bet {
+      background:rgba(212,160,23,0.06); border:1px solid rgba(212,160,23,0.25);
+      border-radius:3px; padding:0.9rem; text-align:center; margin-bottom:1rem;
+    }
+    .my-bet-label { font-family:'Oswald',sans-serif; font-size:0.7rem; letter-spacing:2px; text-transform:uppercase; color:var(--texto-dim); margin-bottom:0.3rem; }
+    .my-bet-val { font-family:'Bebas Neue',sans-serif; font-size:1.4rem; letter-spacing:2px; }
+
+    /* sin pelea */
+    .no-pelea { display:flex; flex-direction:column; align-items:center; justify-content:center; padding:4rem 2rem; text-align:center; color:var(--texto-dim); }
+    .no-pelea .np-icon { font-size:3rem; margin-bottom:1rem; opacity:0.3; }
+    .no-pelea h3 { font-family:'Bebas Neue',sans-serif; font-size:1.5rem; letter-spacing:3px; margin-bottom:0.5rem; }
+
+    /* Historial tab */
+    .tab-scroll { flex:1; overflow-y:auto; padding:1.3rem; }
+    .hist-item { background:var(--gris-card); border:1px solid var(--gris-border); border-radius:3px; padding:0.9rem 1rem; margin-bottom:0.5rem; display:grid; grid-template-columns:1fr 90px 1fr; gap:0.7rem; align-items:center; }
+    .hist-item.gr { border-right:3px solid var(--verde); }
+    .hist-item.rr { border-left:3px solid var(--rojo); }
+    .hi-eq { font-family:'Oswald',sans-serif; font-size:0.9rem; font-weight:600; }
+    .hi-c { text-align:center; }
+    .hi-info { font-size:0.72rem; color:var(--texto-dim); margin-top:0.15rem; }
+
+    /* Tabla tab */
+    .pos-1 { color:var(--oro-bright); font-family:'Bebas Neue',sans-serif; font-size:1.3rem; }
+    .pos-2 { color:#aaa; font-family:'Bebas Neue',sans-serif; font-size:1.3rem; }
+    .pos-3 { color:#cd7f32; font-family:'Bebas Neue',sans-serif; font-size:1.3rem; }
+    .pos-n { color:var(--texto-dim); font-family:'Bebas Neue',sans-serif; font-size:1.3rem; }
+  </style>
+</head>
+<body style="background:#0a0a0a">
+<div id="toast-wrap"></div>
+
+<!-- Modal sin créditos -->
+<div class="modal-bg" id="modal-sinc">
+  <div class="modal-box" style="max-width:360px;text-align:center">
+    <button class="modal-close" style="position:absolute;top:1rem;right:1rem" onclick="closeModal('modal-sinc')">✕</button>
+    <div style="font-size:3rem;display:block;margin:0 auto 1rem">💸</div>
+    <h3 style="font-family:'Bebas Neue',sans-serif;font-size:1.8rem;color:var(--rojo-bright);letter-spacing:2px;margin-bottom:0.5rem">Sin Créditos</h3>
+    <p class="text-sm text-dim mb-3">No tienes créditos suficientes para realizar esta apuesta. Contacta al administrador para recargar tu cuenta.</p>
+    <button class="btn btn-ghost btn-full" onclick="closeModal('modal-sinc')">Entendido</button>
+  </div>
+</div>
+
+<div class="user-wrap">
+  <!-- Navbar -->
+  <nav class="u-navbar">
+    <div class="u-brand">🐓 Gallos</div>
+    <div class="u-nav">
+      <button class="u-nav-btn active" onclick="switchTab('tab-arena',this)">🥊 Arena</button>
+      <button class="u-nav-btn" onclick="switchTab('tab-hist',this)">📋 Historial</button>
+      <button class="u-nav-btn" onclick="switchTab('tab-tabla',this)">📊 Tabla</button>
+    </div>
+    <div class="u-right">
+      <span class="cred-pill" id="cred-display">💰 0</span>
+      <span id="user-name-display" class="text-sm text-dim"></span>
+      <button class="btn btn-ghost btn-sm" onclick="logout()">Salir</button>
+    </div>
+  </nav>
+
+  <!-- TAB: ARENA -->
+  <div class="u-tab active" id="tab-arena">
+    <div class="arena-panel" id="arena-panel"></div>
+    <div class="chat-panel">
+      <div class="chat-head">
+        <h3>💬 Apuestas</h3>
+        <div style="display:flex;align-items:center;gap:0.4rem"><span class="live-dot"></span><span style="font-family:'Oswald',sans-serif;font-size:0.65rem;letter-spacing:1.5px;color:var(--rojo-bright)">LIVE</span></div>
+      </div>
+      <div class="chat-msgs" id="chat-msgs"></div>
+      <div class="chat-foot">
+        <div class="chat-row">
+          <input class="chat-inp" id="chat-inp" type="text" placeholder="Mensaje o apuesta..." onkeydown="if(event.key==='Enter')enviar()">
+          <button class="btn btn-oro btn-sm" onclick="enviar()">→</button>
+        </div>
+        <div class="chat-hint">
+          Apostar: <strong>5000r</strong> = $5,000 al rojo · <strong>5000v</strong> = al verde<br>
+          También: <strong>voy 10000 al rojo</strong>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB: HISTORIAL -->
+  <div class="u-tab" id="tab-hist">
+    <div class="tab-scroll">
+      <h2 style="font-family:'Bebas Neue',sans-serif;font-size:2rem;color:var(--oro);letter-spacing:3px;margin-bottom:1.5rem">Historial de Peleas</h2>
+      <div id="hist-list"></div>
+    </div>
+  </div>
+
+  <!-- TAB: TABLA -->
+  <div class="u-tab" id="tab-tabla">
+    <div class="tab-scroll">
+      <h2 style="font-family:'Bebas Neue',sans-serif;font-size:2rem;color:var(--oro);letter-spacing:3px;margin-bottom:1.5rem">Tabla General</h2>
+      <div class="card" style="padding:0;overflow:hidden">
+        <table class="table">
+          <thead><tr><th>#</th><th>Equipo</th><th>PTS</th><th>V</th><th>D</th></tr></thead>
+          <tbody id="tabla-user-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="../js/db.js"></script>
+<script>
+  const session = requireAuth('user');
+  let currentUser = refreshSession();
+
+  function logout() { DB.clearSession(); window.location.href = '../index.html'; }
+
+  // Actualizar navbar
+  function updateNav() {
+    currentUser = refreshSession();
+    document.getElementById('cred-display').textContent = `💰 ${creditosFmt(currentUser.credits)}`;
+    document.getElementById('user-name-display').textContent = currentUser.nombre;
+  }
+
+  function switchTab(tabId, btn) {
+    document.querySelectorAll('.u-tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.u-nav-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById(tabId).classList.add('active');
+    if (btn) btn.classList.add('active');
+    if (tabId==='tab-hist') renderHist();
+    if (tabId==='tab-tabla') renderTabla();
+  }
+
+  // ── ARENA
+  function renderArena() {
+    const state = DB.load();
+    const activa = state.peleas.find(p => p.estado==='activa');
+    const panel  = document.getElementById('arena-panel');
+
+    if (!activa) {
+      const prox = state.peleas.find(p => p.estado==='pendiente');
+      panel.innerHTML = `
+        <div class="no-pelea">
+          <div class="np-icon">🐓</div>
+          <h3>Sin pelea activa</h3>
+          <p class="text-sm">${prox ? `Próxima: Pelea ${prox.numero} — ${prox.ladoRojo.equipoNombre} vs ${prox.ladoVerde.equipoNombre}` : 'El evento aún no inicia o ya terminó'}</p>
+        </div>`;
+      return;
+    }
+
+    // Estadísticas de apuestas
+    const apuestasPelea = (state.apuestas||[]).filter(a => a.peleaId===activa.id);
+    const totalR = apuestasPelea.filter(a=>a.lado==='rojo').reduce((s,a)=>s+a.monto,0);
+    const totalV = apuestasPelea.filter(a=>a.lado==='verde').reduce((s,a)=>s+a.monto,0);
+    const myBet  = apuestasPelea.find(a => a.userId===currentUser.id);
+    const ptsR   = state.equipos.find(e=>e.id===activa.ladoRojo.equipoId)?.puntos??0;
+    const ptsV   = state.equipos.find(e=>e.id===activa.ladoVerde.equipoId)?.puntos??0;
+
+    panel.innerHTML = `
+      <!-- Display pelea -->
+      <div class="pelea-display">
+        <div class="pd-header">
+          <div style="display:flex;align-items:center;gap:0.5rem">
+            <span class="live-dot"></span>
+            <span style="font-family:'Oswald',sans-serif;font-size:0.7rem;letter-spacing:2.5px;text-transform:uppercase;color:var(--rojo-bright)">En Vivo</span>
+          </div>
+          <div class="pd-badge">PELEA ${activa.numero} — RONDA ${activa.ronda}</div>
+        </div>
+        <div class="vs-row">
+          <div class="t-block lado-r">
+            <div class="t-name text-rojo">🔴 ${activa.ladoRojo.equipoNombre}</div>
+            <div class="t-pts text-oro">${ptsR} pts</div>
+            <div class="t-gallo">Anillo ${activa.ladoRojo.anillo} · ${pesoFmt(activa.ladoRojo.peso)}</div>
+          </div>
+          <div class="vs-center">VS</div>
+          <div class="t-block lado-v">
+            <div class="t-name text-verde">${activa.ladoVerde.equipoNombre} 🟢</div>
+            <div class="t-pts text-oro">${ptsV} pts</div>
+            <div class="t-gallo">Anillo ${activa.ladoVerde.anillo} · ${pesoFmt(activa.ladoVerde.peso)}</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Apuestas en vivo con resumen de pool -->
+      ${(function(){
+        const res = calcularResumen(state.apuestas||[], activa.id);
+        const exR = res.poolR > res.poolV ? res.poolR - res.enfrentado : 0;
+        const exV = res.poolV > res.poolR ? res.poolV - res.enfrentado : 0;
+        return `
+        <div class="bet-row">
+          <div class="bet-box lado-r">
+            <div class="bet-label text-rojo">🔴 Apuestas Rojo</div>
+            <div class="bet-total text-rojo">${creditosFmt(res.poolR)}</div>
+            <div class="bet-count">${res.cntR} apostador${res.cntR!==1?'es':''}</div>
+            ${exR>0?`<div style="font-size:0.68rem;color:var(--oro);margin-top:0.2rem;font-family:'Oswald',sans-serif">+${creditosFmt(exR)} excedente (se devuelve)</div>`:''}
+          </div>
+          <div class="bet-box lado-v">
+            <div class="bet-label text-verde">🟢 Apuestas Verde</div>
+            <div class="bet-total text-verde">${creditosFmt(res.poolV)}</div>
+            <div class="bet-count">${res.cntV} apostador${res.cntV!==1?'es':''}</div>
+            ${exV>0?`<div style="font-size:0.68rem;color:var(--oro);margin-top:0.2rem;font-family:'Oswald',sans-serif">+${creditosFmt(exV)} excedente (se devuelve)</div>`:''}
+          </div>
+        </div>
+        ${res.enfrentado>0?`
+        <div style="background:rgba(212,160,23,0.05);border:1px solid rgba(212,160,23,0.15);border-radius:3px;padding:0.6rem 0.9rem;margin-bottom:0.8rem;font-size:0.75rem;font-family:'Oswald',sans-serif;display:flex;gap:1.5rem;flex-wrap:wrap;color:var(--texto-dim)">
+          <span>Enfrentado: <strong class="text-oro">${creditosFmt(res.enfrentado)}</strong></span>
+          <span>Casa (10%): <strong style="color:#888">${creditosFmt(res.casa)}</strong></span>
+          <span>Al ganador: <strong class="text-oro">${creditosFmt(res.pagoNeto)}</strong></span>
+        </div>`:''}`;
+      })()}
+
+      <!-- Mi apuesta -->
+      ${myBet ? `
+      <div class="my-bet">
+        <div class="my-bet-label">Tu apuesta en esta pelea</div>
+        <div class="my-bet-val ${myBet.lado==='rojo'?'text-rojo':'text-verde'}">
+          ${myBet.lado==='rojo'?'🔴 ROJO':'🟢 VERDE'} — ${creditosFmt(myBet.monto)} créditos
+        </div>
+        ${(function(){
+          const res = calcularResumen(state.apuestas||[], activa.id);
+          if (res.enfrentado === 0) return '';
+          const pool = myBet.lado==='rojo' ? res.poolR : res.poolV;
+          const potGanancia = pool > 0 ? Math.floor((myBet.monto/pool)*res.pagoNeto) : 0;
+          const excedente = myBet.monto - Math.floor((myBet.monto/pool)*res.enfrentado);
+          return potGanancia>0 ? `<div style="font-size:0.72rem;color:var(--texto-dim);margin-top:0.3rem">Si ganas recibirías aprox. <strong class="text-verde">+${creditosFmt(potGanancia)}</strong></div>` : '';
+        })()}
+      </div>` : `
+      <div style="background:var(--gris-card);border:1px solid var(--gris-border);border-radius:3px;padding:0.8rem;text-align:center;margin-bottom:1rem">
+        <div class="text-sm text-dim">Usa el chat para apostar en esta pelea</div>
+        <div style="font-size:0.75rem;color:var(--texto-dim);margin-top:0.2rem">Escribe <strong class="text-rojo">5000r</strong> para apostar al rojo, <strong class="text-verde">5000v</strong> para el verde</div>
+      </div>`}
+    `;
+  }
+
+  // ── CHAT
+  function renderChat() {
+    const state = DB.load();
+    const msgs  = (state.chat||[]).slice(-60);
+    const box   = document.getElementById('chat-msgs');
+    box.innerHTML = msgs.map(m => {
+      if (m.tipo==='sistema') {
+        return `<div class="chat-msg sistema">${m.texto}</div>`;
+      }
+      const isMe = m.userId === currentUser.id;
+      const apClass = m.apuesta ? `ap-${m.apuesta.lado}` : '';
+      return `
+        <div class="chat-msg ${apClass}">
+          <div class="chat-msg-user">
+            <span class="${isMe?'me':''}">${isMe?`${m.userName} (tú)`:m.userName}</span>
+          </div>
+          <div>${m.texto}</div>
+          ${m.apuesta ? `<div class="chat-ap-badge ${m.apuesta.lado==='rojo'?'text-rojo':'text-verde'}">
+            💰 ${creditosFmt(m.apuesta.monto)} al ${m.apuesta.lado.toUpperCase()}
+          </div>` : ''}
+        </div>`;
+    }).join('');
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function enviar() {
+    const inp = document.getElementById('chat-inp');
+    const texto = inp.value.trim();
+    if (!texto) return;
+    inp.value = '';
+
+    const apData = parsearApuesta(texto);
+    const state  = DB.load();
+
+    let msgObj = { userId: currentUser.id, userName: currentUser.nombre, texto, ts: Date.now(), apuesta: null };
+
+    if (apData) {
+      // Verificar créditos
+      const userFresh = state.users.find(u => u.id===currentUser.id);
+      if (userFresh.credits < apData.monto || userFresh.credits <= 0) {
+        openModal('modal-sinc'); return;
+      }
+      // Pelea activa?
+      const activa = state.peleas.find(p => p.estado==='activa');
+      if (!activa) { toast('No hay pelea activa para apostar', 'error'); return; }
+      // Ya apostó?
+      if ((state.apuestas||[]).find(a => a.peleaId===activa.id && a.userId===currentUser.id)) {
+        toast('Ya tienes una apuesta en esta pelea', 'error'); return;
+      }
+      if (apData.monto <= 0) { toast('Monto inválido', 'error'); return; }
+
+      userFresh.credits -= apData.monto;
+      state.apuestas = state.apuestas || [];
+      state.apuestas.push({ id: Date.now(), userId: currentUser.id, peleaId: activa.id, lado: apData.lado, monto: apData.monto });
+      msgObj.apuesta = { lado: apData.lado, monto: apData.monto };
+      currentUser = userFresh;
+      DB.setSession(userFresh);
+    }
+
+    state.chat = state.chat || [];
+    state.chat.push(msgObj);
+    DB.save(state);
+    renderChat();
+    renderArena();
+    updateNav();
+  }
+
+  // ── HISTORIAL
+  function renderHist() {
+    const state = DB.load();
+    const terminadas = [...state.peleas.filter(p=>p.estado==='terminada')].reverse();
+    const el = document.getElementById('hist-list');
+    if (terminadas.length===0) {
+      el.innerHTML = `<div class="text-center text-dim text-sm" style="padding:2rem">Sin peleas terminadas aún</div>`;
+      return;
+    }
+    el.innerHTML = terminadas.map(p => `
+      <div class="hist-item ${p.ganador==='rojo'?'rr':'gr'}">
+        <div>
+          <div class="hi-eq ${p.ganador==='rojo'?'text-rojo':'text-dim'}">🔴 ${p.ladoRojo.equipoNombre}</div>
+          <div class="hi-info">${pesoFmt(p.ladoRojo.peso)}</div>
+        </div>
+        <div class="hi-c">
+          <div style="font-family:'Bebas Neue',sans-serif;font-size:0.82rem;color:var(--texto-dim);letter-spacing:2px">P${p.numero} R${p.ronda}</div>
+          <div class="badge badge-${p.ganador==='rojo'?'rojo':'verde'}" style="margin-top:0.3rem">${p.ganador==='rojo'?'🔴':'🟢'} GANA</div>
+        </div>
+        <div style="text-align:right">
+          <div class="hi-eq ${p.ganador==='verde'?'text-verde':'text-dim'}">🟢 ${p.ladoVerde.equipoNombre}</div>
+          <div class="hi-info">${pesoFmt(p.ladoVerde.peso)}</div>
+        </div>
+      </div>`).join('');
+  }
+
+  // ── TABLA
+  function renderTabla() {
+    const state  = DB.load();
+    const sorted = [...state.equipos].sort((a,b) => b.puntos-a.puntos || b.victorias-a.victorias);
+    const tbody  = document.getElementById('tabla-user-body');
+    if (sorted.length===0) {
+      tbody.innerHTML = `<tr><td colspan="5" class="text-center text-dim" style="padding:2rem">Sin equipos</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = sorted.map((eq,i) => {
+      const pc = ['pos-1','pos-2','pos-3'][i] || 'pos-n';
+      return `<tr>
+        <td><span class="${pc}">${i+1}</span></td>
+        <td style="font-family:'Oswald',sans-serif;font-size:1rem;font-weight:600">${eq.nombre}</td>
+        <td><strong class="text-oro">${eq.puntos}</strong></td>
+        <td class="text-verde bold">${eq.victorias}</td>
+        <td class="text-rojo">${eq.derrotas}</td>
+      </tr>`;
+    }).join('');
+  }
+
+  // ── LOOP de actualización
+  function tick() {
+    updateNav();
+    renderArena();
+    renderChat();
+  }
+
+  setInterval(tick, 4000);
+  tick();
+</script>
+</body>
+</html>

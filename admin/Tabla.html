@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1.0">
+  <title>Tabla General — Arena de Gallos</title>
+  <link rel="stylesheet" href="../css/styles.css">
+  <style>
+    .tabla-card { background:var(--gris-card); border:1px solid var(--gris-border); border-radius:3px; overflow:hidden; }
+    .pos-num { font-family:'Bebas Neue',sans-serif; font-size:1.4rem; color:var(--texto-dim); }
+    .pos-1 { color:var(--oro-bright) !important; }
+    .pos-2 { color:#aaa !important; }
+    .pos-3 { color:#cd7f32 !important; }
+    .eq-nombre { font-family:'Oswald',sans-serif; font-size:1rem; font-weight:600; letter-spacing:0.5px; }
+    .eq-gallos { font-size:0.75rem; color:var(--texto-dim); margin-top:0.15rem; }
+    .pts-cell { font-family:'Bebas Neue',sans-serif; font-size:1.5rem; color:var(--oro); }
+    .peleas-progress { margin-top:0.3rem; display:flex; gap:0.25rem; }
+    .pg-win { display:inline-block; width:10px; height:10px; background:var(--verde); border-radius:1px; }
+    .pg-lose { display:inline-block; width:10px; height:10px; background:rgba(192,57,43,0.4); border-radius:1px; }
+    /* Historial de peleas */
+    .hist-card {
+      background:var(--gris-card); border:1px solid var(--gris-border);
+      border-radius:3px; padding:0.9rem 1rem; margin-bottom:0.5rem;
+      display:grid; grid-template-columns:1fr 100px 1fr; gap:0.8rem; align-items:center;
+    }
+    .hist-card.gan-rojo { border-left:3px solid var(--rojo); }
+    .hist-card.gan-verde { border-right:3px solid var(--verde); }
+    .h-lado { font-family:'Oswald',sans-serif; font-size:0.9rem; font-weight:600; }
+    .h-info { font-size:0.72rem; color:var(--texto-dim); margin-top:0.15rem; }
+    .h-center { text-align:center; }
+  </style>
+</head>
+<body class="bg-main">
+<div id="toast-wrap"></div>
+<div class="admin-layout">
+  <div id="sidebar-host"></div>
+
+  <main class="admin-main">
+    <div class="page-header">
+      <div>
+        <div class="page-title">Tabla General</div>
+        <div class="page-desc">Clasificación de equipos por puntos (3 pts por victoria)</div>
+      </div>
+      <button class="btn btn-ghost btn-sm" onclick="render()">↺ Actualizar</button>
+    </div>
+
+    <!-- Stats globales -->
+    <div class="grid-4 mb-3">
+      <div class="stat-box"><div class="stat-label">Equipos</div><div class="stat-val oro" id="sg-equipos">0</div></div>
+      <div class="stat-box"><div class="stat-label">Peleas realizadas</div><div class="stat-val" id="sg-terminadas">0</div></div>
+      <div class="stat-box"><div class="stat-label">Pendientes</div><div class="stat-val" id="sg-pendientes">0</div></div>
+      <div class="stat-box"><div class="stat-label">Total gallos</div><div class="stat-val" id="sg-gallos">0</div></div>
+    </div>
+
+    <!-- Tabla principal -->
+    <div class="tabla-card mb-3">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Equipo</th>
+            <th>PTS</th>
+            <th>V</th>
+            <th>E</th>
+            <th>D</th>
+            <th>PJ</th>
+            <th>Racha</th>
+          </tr>
+        </thead>
+        <tbody id="tabla-body"></tbody>
+      </table>
+    </div>
+
+    <!-- Historial de peleas terminadas -->
+    <div class="text-xs text-dim tracking-wide font-oswald mb-2">HISTORIAL DE PELEAS</div>
+    <div id="historial-list">
+      <div style="text-align:center;padding:2rem;color:var(--texto-dim);font-size:0.82rem">Sin peleas terminadas aún</div>
+    </div>
+  </main>
+</div>
+
+<script src="../js/db.js"></script>
+<script src="../js/sidebar.js"></script>
+<script>
+  requireAuth('admin');
+  injectSidebar('tabla');
+
+  function render() {
+    const state = DB.load();
+    const sorted = [...state.equipos].sort((a,b) => b.puntos-a.puntos || b.victorias-a.victorias);
+    const terminadas = state.peleas.filter(p => p.estado==='terminada');
+    const pendientes = state.peleas.filter(p => p.estado!=='terminada').length;
+    const gallosTotal = state.equipos.reduce((s,e) => s+e.gallos.length, 0);
+
+    document.getElementById('sg-equipos').textContent   = state.equipos.length;
+    document.getElementById('sg-terminadas').textContent = terminadas.length;
+    document.getElementById('sg-pendientes').textContent = pendientes;
+    document.getElementById('sg-gallos').textContent     = gallosTotal;
+
+    // Tabla
+    const tbody = document.getElementById('tabla-body');
+    if (sorted.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--texto-dim);padding:2rem">Sin equipos registrados</td></tr>`;
+    } else {
+      tbody.innerHTML = sorted.map((eq, i) => {
+        const pos = i+1;
+        const posClass = pos===1?'pos-1':pos===2?'pos-2':pos===3?'pos-3':'';
+        const pj = eq.victorias + eq.derrotas;
+        // Racha (últimas 5 peleas del equipo)
+        const peleaEquipo = terminadas.filter(p =>
+          p.ladoRojo.equipoId===eq.id || p.ladoVerde.equipoId===eq.id
+        ).slice(-5);
+        const racha = peleaEquipo.map(p => {
+          const gano = (p.ganador==='rojo' && p.ladoRojo.equipoId===eq.id) ||
+                       (p.ganador==='verde' && p.ladoVerde.equipoId===eq.id);
+          return `<span class="pg-${gano?'win':'lose'}"></span>`;
+        }).join('');
+        return `
+        <tr>
+          <td><span class="pos-num ${posClass}">${pos}</span></td>
+          <td>
+            <div class="eq-nombre">${eq.nombre}</div>
+            <div class="eq-gallos">${eq.gallos.length} gallo${eq.gallos.length!==1?'s':''}</div>
+          </td>
+          <td><span class="pts-cell">${eq.puntos}</span></td>
+          <td class="text-verde bold">${eq.victorias}</td>
+          <td style="color:#5dade2">${eq.empates||0}</td>
+          <td class="text-rojo">${eq.derrotas}</td>
+          <td class="text-dim">${pj}</td>
+          <td><div class="peleas-progress">${racha||'<span style="color:var(--texto-dim);font-size:0.7rem">—</span>'}</div></td>
+        </tr>`;
+      }).join('');
+    }
+
+    // Historial
+    const histEl = document.getElementById('historial-list');
+    if (terminadas.length === 0) {
+      histEl.innerHTML = `<div style="text-align:center;padding:2rem;color:var(--texto-dim);font-size:0.82rem">Sin peleas terminadas aún</div>`;
+    } else {
+      histEl.innerHTML = [...terminadas].reverse().map(p => `
+        <div class="hist-card gan-${p.ganador}">
+          <div>
+            <div class="h-lado ${p.ganador==='rojo'?'text-rojo':'text-dim'}">🔴 ${p.ladoRojo.equipoNombre}</div>
+            <div class="h-info">Anillo ${p.ladoRojo.anillo} · ${pesoFmt(p.ladoRojo.peso)}</div>
+          </div>
+          <div class="h-center">
+            <div style="font-family:'Bebas Neue',sans-serif;font-size:0.82rem;color:var(--texto-dim);letter-spacing:2px">P${p.numero} R${p.ronda}</div>
+            <div class="badge badge-${p.ganador==='rojo'?'rojo':'verde'}" style="margin-top:0.3rem">
+              ${p.ganador==='rojo'?'🔴':'🟢'} ${p.ganador.toUpperCase()}
+            </div>
+          </div>
+          <div style="text-align:right">
+            <div class="h-lado ${p.ganador==='verde'?'text-verde':'text-dim'}">🟢 ${p.ladoVerde.equipoNombre}</div>
+            <div class="h-info">Anillo ${p.ladoVerde.anillo} · ${pesoFmt(p.ladoVerde.peso)}</div>
+          </div>
+        </div>`).join('');
+    }
+  }
+
+  setInterval(render, 6000);
+  render();
+</script>
+</body>
+</html>

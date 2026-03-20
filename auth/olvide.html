@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1.0">
+  <title>Arena de Gallos — Recuperar Contraseña</title>
+  <link rel="stylesheet" href="../css/styles.css">
+  <style>
+    body { display:flex; align-items:center; justify-content:center; min-height:100vh; }
+    .bg-deco {
+      position:fixed; inset:0; pointer-events:none;
+      background:
+        radial-gradient(ellipse at 70% 30%, rgba(212,160,23,0.08) 0%, transparent 50%),
+        radial-gradient(ellipse at center, #100e08 0%, #080808 100%);
+    }
+    .wrap { position:relative; z-index:1; width:100%; max-width:440px; padding:1.5rem; }
+    .rec-card {
+      background:rgba(16,14,8,0.96);
+      border:1px solid var(--gris-border);
+      border-radius:4px; padding:2rem;
+      box-shadow:0 25px 50px rgba(0,0,0,0.5);
+      position:relative; overflow:hidden;
+    }
+    .rec-card::before { content:''; position:absolute; top:0;left:0;right:0;height:3px; background:linear-gradient(90deg,var(--oro-dark),var(--oro-bright),var(--oro-dark)); }
+    .rec-header { text-align:center; margin-bottom:1.8rem; }
+    .rec-icon { font-size:2.5rem; display:block; margin-bottom:0.5rem; }
+    .rec-title { font-family:'Bebas Neue',sans-serif; font-size:2rem; color:var(--oro); letter-spacing:3px; }
+    .rec-sub { font-size:0.75rem; color:var(--texto-dim); letter-spacing:2px; text-transform:uppercase; margin-top:0.2rem; }
+    .back-link { display:inline-flex; align-items:center; gap:0.4rem; color:var(--texto-dim); font-size:0.82rem; text-decoration:none; margin-bottom:1rem; transition:color 0.15s; }
+    .back-link:hover { color:var(--oro); }
+    .step { display:none; }
+    .step.active { display:block; }
+    /* Paso 2: mostrar contraseña */
+    .pass-reveal {
+      background:rgba(26,122,60,0.08); border:1px solid rgba(26,122,60,0.3);
+      border-radius:3px; padding:1.2rem; text-align:center; margin:1rem 0;
+    }
+    .pass-val {
+      font-family:'Bebas Neue',sans-serif; font-size:2rem;
+      color:var(--verde-bright); letter-spacing:4px; word-break:break-all;
+    }
+    /* Hint de cuentas demo */
+    .hint-box {
+      background:rgba(212,160,23,0.05); border:1px solid rgba(212,160,23,0.15);
+      border-radius:3px; padding:1rem; font-size:0.8rem;
+    }
+    .hint-row { display:flex; justify-content:space-between; padding:0.25rem 0; border-bottom:1px solid rgba(212,160,23,0.08); }
+    .hint-row:last-child { border:none; }
+    .hint-user { font-family:'Oswald',sans-serif; color:var(--texto); }
+    .hint-pass { color:var(--oro); font-family:'Oswald',sans-serif; }
+  </style>
+</head>
+<body>
+  <div class="bg-deco"></div>
+  <div id="toast-wrap"></div>
+
+  <div class="wrap">
+    <a href="../index.html" class="back-link">← Volver al inicio de sesión</a>
+
+    <div class="rec-card">
+      <div class="rec-header">
+        <span class="rec-icon">🔑</span>
+        <div class="rec-title">Recuperar Contraseña</div>
+        <div class="rec-sub">Ingresa tu usuario para continuar</div>
+      </div>
+
+      <!-- PASO 1: Ingresar usuario -->
+      <div class="step active" id="step1">
+        <div class="alert alert-error" id="err-rec"></div>
+
+        <div class="form-group">
+          <label>Tu nombre de usuario</label>
+          <input class="form-control" id="rec-user" type="text" placeholder="usuario_registrado">
+        </div>
+
+        <button class="btn btn-oro btn-full btn-lg mt-1" onclick="buscarUsuario()">CONTINUAR →</button>
+
+        <div class="divider">CUENTAS DE PRUEBA</div>
+        <div class="hint-box">
+          <div class="hint-row"><span class="hint-user">admin</span><span class="hint-pass">admin123</span></div>
+          <div class="hint-row"><span class="hint-user">juan</span><span class="hint-pass">123456</span></div>
+          <div class="hint-row"><span class="hint-user">carlos</span><span class="hint-pass">123456</span></div>
+          <div class="hint-row"><span class="hint-user">maria</span><span class="hint-pass">123456</span></div>
+        </div>
+      </div>
+
+      <!-- PASO 2: Mostrar/cambiar contraseña -->
+      <div class="step" id="step2">
+        <div class="alert alert-info" id="info-rec">Usuario encontrado. Esta es tu contraseña actual:</div>
+
+        <div class="pass-reveal">
+          <div class="text-xs text-dim tracking-wide mb-1 font-oswald">CONTRASEÑA ACTUAL</div>
+          <div class="pass-val" id="pass-actual">—</div>
+        </div>
+
+        <div class="divider">O ESTABLECE UNA NUEVA</div>
+
+        <div class="form-group">
+          <label>Nueva contraseña</label>
+          <input class="form-control" id="new-pass" type="password" placeholder="Mín. 6 caracteres">
+        </div>
+        <div class="form-group">
+          <label>Confirmar nueva contraseña</label>
+          <input class="form-control" id="new-pass2" type="password" placeholder="Repetir">
+        </div>
+
+        <div class="alert alert-error hidden" id="err-cambio"></div>
+
+        <button class="btn btn-oro btn-full btn-lg mt-1" onclick="cambiarPass()">GUARDAR NUEVA CONTRASEÑA</button>
+        <button class="btn btn-ghost btn-full mt-1" onclick="volverLogin()">Iniciar sesión con la contraseña actual</button>
+      </div>
+
+    </div>
+  </div>
+
+  <script src="../js/db.js"></script>
+  <script>
+    let _userId = null;
+
+    function buscarUsuario() {
+      const username = document.getElementById('rec-user').value.trim();
+      const err = document.getElementById('err-rec');
+      err.classList.remove('show');
+
+      if (!username) { err.textContent = 'Ingresa tu nombre de usuario.'; err.classList.add('show'); return; }
+
+      const state = DB.load();
+      const user = state.users.find(u => u.username === username);
+      if (!user) { err.textContent = 'No se encontró ese usuario.'; err.classList.add('show'); return; }
+
+      _userId = user.id;
+      document.getElementById('pass-actual').textContent = user.password;
+      document.getElementById('step1').classList.remove('active');
+      document.getElementById('step2').classList.add('active');
+    }
+
+    function cambiarPass() {
+      const np  = document.getElementById('new-pass').value;
+      const np2 = document.getElementById('new-pass2').value;
+      const err = document.getElementById('err-cambio');
+      err.classList.remove('show'); err.classList.add('hidden');
+
+      if (!np || np.length < 6) { err.textContent='La contraseña debe tener mínimo 6 caracteres.'; err.classList.remove('hidden'); err.classList.add('show'); return; }
+      if (np !== np2) { err.textContent='Las contraseñas no coinciden.'; err.classList.remove('hidden'); err.classList.add('show'); return; }
+
+      const state = DB.load();
+      const user = state.users.find(u => u.id === _userId);
+      user.password = np;
+      DB.save(state);
+      toast('Contraseña actualizada ✓', 'success');
+      setTimeout(() => window.location.href = '../index.html', 1500);
+    }
+
+    function volverLogin() { window.location.href = '../index.html'; }
+
+    document.addEventListener('keydown', e => {
+      if (e.key==='Enter') {
+        if (document.getElementById('step1').classList.contains('active')) buscarUsuario();
+        else cambiarPass();
+      }
+    });
+  </script>
+</body>
+</html>

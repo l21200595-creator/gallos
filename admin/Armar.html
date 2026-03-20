@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1.0">
+  <title>Armar Peleas — Arena de Gallos</title>
+  <link rel="stylesheet" href="../css/styles.css">
+  <style>
+    .pelea-row {
+      display:grid; grid-template-columns:1fr 130px 1fr;
+      gap:0.8rem; align-items:center;
+      background:var(--gris-card); border:1px solid var(--gris-border);
+      border-radius:3px; padding:0.9rem 1rem; margin-bottom:0.6rem;
+      transition:border-color 0.18s;
+    }
+    .pelea-row:hover { border-color:rgba(212,160,23,0.2); }
+    .lado-rojo  { border-left:3px solid var(--rojo); padding-left:0.7rem; }
+    .lado-verde { border-right:3px solid var(--verde); padding-right:0.7rem; text-align:right; }
+    .lado-eq   { font-family:'Oswald',sans-serif; font-size:1rem; font-weight:600; letter-spacing:1px; }
+    .lado-info { font-size:0.78rem; color:var(--texto-dim); margin-top:0.2rem; }
+    .centro    { text-align:center; }
+    .p-num     { font-family:'Bebas Neue',sans-serif; font-size:0.88rem; color:var(--texto-dim); letter-spacing:2px; }
+    .p-ronda   { font-family:'Bebas Neue',sans-serif; font-size:1.5rem; color:var(--oro); letter-spacing:1px; }
+    .diff-tag  { font-size:0.7rem; color:var(--texto-dim); font-family:'Oswald',sans-serif; }
+    .no-match  { text-align:center; padding:3rem; color:var(--texto-dim); font-family:'Oswald',sans-serif; font-size:0.88rem; letter-spacing:2px; text-transform:uppercase; }
+    .warn-box  { background:rgba(192,57,43,0.07); border:1px solid rgba(192,57,43,0.25); border-radius:3px; padding:0.8rem 1rem; font-size:0.84rem; color:#e07060; margin-bottom:1rem; display:none; }
+    .warn-box.show { display:block; }
+
+    /* CONFIG PANEL */
+    .config-panel {
+      background:var(--gris-card); border:1px solid rgba(212,160,23,0.25);
+      border-radius:3px; padding:1.3rem 1.5rem; margin-bottom:1.5rem;
+      position:relative; overflow:hidden;
+    }
+    .config-panel::before { content:''; position:absolute; top:0;left:0;right:0;height:2px; background:linear-gradient(90deg,var(--oro-dark),var(--oro-bright),var(--oro-dark)); }
+    .config-title { font-family:'Oswald',sans-serif; font-size:0.7rem; letter-spacing:3px; text-transform:uppercase; color:var(--oro); margin-bottom:1.2rem; }
+    .config-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:1.5rem; }
+    .config-item > label { display:block; font-family:'Oswald',sans-serif; font-size:0.68rem; letter-spacing:2.5px; text-transform:uppercase; color:var(--texto-dim); margin-bottom:0.6rem; }
+    .config-hint { font-size:0.7rem; color:var(--texto-dim); margin-top:0.45rem; }
+
+    /* Tolerancia */
+    .tol-row { display:flex; align-items:center; gap:0.7rem; }
+    .tol-num {
+      width:80px; background:#111; border:1px solid var(--gris-border); border-radius:2px;
+      padding:0.45rem 0.6rem; color:var(--texto); font-family:'Oswald',sans-serif;
+      font-size:1.1rem; font-weight:700; text-align:center; outline:none; transition:border-color 0.15s;
+    }
+    .tol-num:focus { border-color:var(--oro); box-shadow:0 0 0 2px rgba(212,160,23,0.1); }
+    .tol-unit { font-family:'Oswald',sans-serif; font-size:0.8rem; color:var(--texto-dim); letter-spacing:1px; white-space:nowrap; }
+    .tol-slider { width:100%; margin-top:0.6rem; -webkit-appearance:none; appearance:none; height:4px; background:var(--gris-border); border-radius:2px; outline:none; cursor:pointer; }
+    .tol-slider::-webkit-slider-thumb { -webkit-appearance:none; width:16px; height:16px; border-radius:50%; background:var(--oro); cursor:pointer; border:2px solid #0a0a0a; }
+    .tol-slider::-moz-range-thumb { width:16px; height:16px; border-radius:50%; background:var(--oro); cursor:pointer; border:2px solid #0a0a0a; }
+
+    /* Botones de puntos */
+    .pts-row { display:flex; gap:0.4rem; }
+    .pts-btn {
+      flex:1; font-family:'Oswald',sans-serif; font-size:0.85rem; font-weight:700; letter-spacing:1px;
+      padding:0.5rem 0.6rem; border:1px solid var(--gris-border); background:#111;
+      color:var(--texto-dim); border-radius:2px; cursor:pointer; transition:all 0.15s; text-align:center;
+    }
+    .pts-btn:hover:not(.sel) { border-color:rgba(212,160,23,0.3); color:var(--texto); }
+    .pts-btn.sel { background:rgba(212,160,23,0.12); border-color:var(--oro); color:var(--oro); }
+
+    /* Preview */
+    .config-preview {
+      margin-top:1.2rem; padding:0.7rem 1rem;
+      background:rgba(212,160,23,0.04); border:1px solid rgba(212,160,23,0.12); border-radius:3px;
+      display:flex; gap:2rem; flex-wrap:wrap; align-items:center; font-size:0.8rem; color:var(--texto-dim);
+    }
+    .config-preview strong { color:var(--oro); font-family:'Oswald',sans-serif; font-size:0.9rem; }
+  </style>
+</head>
+<body class="bg-main">
+<div id="toast-wrap"></div>
+<div class="admin-layout">
+  <div id="sidebar-host"></div>
+
+  <main class="admin-main">
+    <div class="page-header">
+      <div>
+        <div class="page-title">Armar Peleas</div>
+        <div class="page-desc">Configura tolerancia de peso y puntos antes de emparejar</div>
+      </div>
+      <button class="btn btn-oro btn-lg" onclick="ejecutarArmar()">⚔️ ARMAR PELEAS</button>
+    </div>
+
+    <!-- ── CONFIGURACIÓN ── -->
+    <div class="config-panel">
+      <div class="config-title">⚙️ Configuración de corrida</div>
+      <div class="config-grid">
+
+        <!-- Tolerancia -->
+        <div class="config-item">
+          <label>Tolerancia de peso entre gallos</label>
+          <div class="tol-row">
+            <input class="tol-num" id="inp-tol" type="number" value="80" min="0" max="500" step="10"
+              oninput="syncSlider(this.value)">
+            <span class="tol-unit">gramos  (±)</span>
+          </div>
+          <input class="tol-slider" id="slider-tol" type="range" min="0" max="500" step="10" value="80"
+            oninput="syncInput(this.value)">
+          <div class="config-hint">
+            Ej. con 2,000g: acepta desde <span id="prev-min" class="text-oro">1,920g</span> hasta <span id="prev-max" class="text-oro">2,080g</span>
+          </div>
+        </div>
+
+        <!-- Puntos victoria -->
+        <div class="config-item">
+          <label>Puntos al ganador de cada pelea</label>
+          <div class="pts-row" id="grp-victoria">
+            <button class="pts-btn" data-v="1" onclick="selPts('victoria',1)">1 pt</button>
+            <button class="pts-btn" data-v="2" onclick="selPts('victoria',2)">2 pts</button>
+            <button class="pts-btn sel" data-v="3" onclick="selPts('victoria',3)">3 pts</button>
+          </div>
+          <div class="config-hint">El equipo ganador recibe estos puntos</div>
+        </div>
+
+        <!-- Puntos empate -->
+        <div class="config-item">
+          <label>Puntos por empate (a cada equipo)</label>
+          <div class="pts-row" id="grp-empate">
+            <button class="pts-btn" data-e="0" onclick="selPts('empate',0)">0 pts</button>
+            <button class="pts-btn sel" data-e="1" onclick="selPts('empate',1)">1 pt</button>
+            <button class="pts-btn" data-e="2" onclick="selPts('empate',2)">2 pts</button>
+          </div>
+          <div class="config-hint">Cuando la pelea termina en empate, cada equipo recibe estos puntos</div>
+        </div>
+
+      </div>
+
+      <div class="config-preview">
+        <span>Tolerancia: <strong id="pr-tol">±80 g</strong></span>
+        <span>Victoria: <strong id="pr-vic">3 pts</strong></span>
+        <span>Empate: <strong id="pr-emp">1 pt c/u</strong></span>
+        <span>Derrota: <strong>0 pts</strong></span>
+      </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="grid-4 mb-3">
+      <div class="stat-box"><div class="stat-label">Equipos</div><div class="stat-val oro" id="s-equipos">0</div></div>
+      <div class="stat-box"><div class="stat-label">Gallos disponibles</div><div class="stat-val" id="s-gallos">0</div></div>
+      <div class="stat-box"><div class="stat-label">Peleas armadas</div><div class="stat-val" id="s-peleas">0</div></div>
+      <div class="stat-box"><div class="stat-label">Tolerancia activa</div><div class="stat-val oro" id="s-tol-val">±80g</div></div>
+    </div>
+
+    <div class="warn-box" id="warn"></div>
+    <div id="peleas-list">
+      <div class="no-match">Configura los parámetros y presiona "Armar Peleas"</div>
+    </div>
+  </main>
+</div>
+
+<script src="../js/db.js"></script>
+<script src="../js/sidebar.js"></script>
+<script>
+  requireAuth('admin');
+  injectSidebar('armar');
+
+  let cfg = { tolerancia: 80, ptsVictoria: 3, ptsEmpate: 1 };
+
+  // Cargar config guardada
+  (function() {
+    const state = DB.load();
+    if (state.config) {
+      cfg = { ...cfg, ...state.config };
+      document.getElementById('inp-tol').value    = cfg.tolerancia;
+      document.getElementById('slider-tol').value = cfg.tolerancia;
+      selPts('victoria', cfg.ptsVictoria);
+      selPts('empate',   cfg.ptsEmpate);
+    }
+    updatePrev();
+  })();
+
+  function syncSlider(v) { v = clamp(v); document.getElementById('slider-tol').value = v; cfg.tolerancia = v; updatePrev(); }
+  function syncInput(v)  { v = clamp(v); document.getElementById('inp-tol').value = v;    cfg.tolerancia = v; updatePrev(); }
+  function clamp(v) { return Math.max(0, Math.min(500, parseInt(v)||0)); }
+
+  function selPts(tipo, val) {
+    val = parseInt(val);
+    if (tipo === 'victoria') {
+      cfg.ptsVictoria = val;
+      document.querySelectorAll('#grp-victoria .pts-btn').forEach(b => b.classList.toggle('sel', parseInt(b.dataset.v)===val));
+    } else {
+      cfg.ptsEmpate = val;
+      document.querySelectorAll('#grp-empate .pts-btn').forEach(b => b.classList.toggle('sel', parseInt(b.dataset.e)===val));
+    }
+    updatePrev();
+  }
+
+  function updatePrev() {
+    const t = cfg.tolerancia;
+    document.getElementById('prev-min').textContent  = (2000-t).toLocaleString('es-MX') + 'g';
+    document.getElementById('prev-max').textContent  = (2000+t).toLocaleString('es-MX') + 'g';
+    document.getElementById('pr-tol').textContent    = `±${t} g`;
+    document.getElementById('pr-vic').textContent    = `${cfg.ptsVictoria} pt${cfg.ptsVictoria!==1?'s':''}`;
+    document.getElementById('pr-emp').textContent    = `${cfg.ptsEmpate} pt${cfg.ptsEmpate!==1?'s':''} c/u`;
+    document.getElementById('s-tol-val').textContent = `±${t}g`;
+  }
+
+  function getPts(state, eqId) { return state.equipos.find(e=>e.id===eqId)?.puntos ?? 0; }
+
+  function render() {
+    const state = DB.load();
+    let gd = 0;
+    state.equipos.forEach(e => e.gallos.forEach(g => { if(g.estado==='disponible') gd++; }));
+    document.getElementById('s-equipos').textContent = state.equipos.length;
+    document.getElementById('s-gallos').textContent  = gd;
+    document.getElementById('s-peleas').textContent  = state.peleas.length;
+
+    const list = document.getElementById('peleas-list');
+    const warn = document.getElementById('warn');
+    warn.classList.remove('show');
+
+    if (state.peleas.length === 0) {
+      if (state.equipos.length < 2) { warn.textContent='⚠️ Necesitas al menos 2 equipos con gallos.'; warn.classList.add('show'); }
+      list.innerHTML = '<div class="no-match">Sin peleas armadas — configura y presiona el botón</div>';
+      return;
+    }
+
+    const sc = state.config || cfg;
+    list.innerHTML =
+      `<div style="font-size:0.73rem;color:var(--texto-dim);font-family:'Oswald',sans-serif;letter-spacing:1px;margin-bottom:0.9rem;text-transform:uppercase">
+        Config aplicada · Tolerancia <strong class="text-oro">±${sc.tolerancia}g</strong> · Victoria <strong class="text-oro">${sc.ptsVictoria} pts</strong> · Empate <strong class="text-oro">${sc.ptsEmpate} pt c/u</strong>
+      </div>` +
+      state.peleas.map(p => {
+        const diff = Math.abs(p.ladoRojo.peso - p.ladoVerde.peso);
+        let badge;
+        if      (p.estado==='pendiente')   badge = '<span class="badge badge-gris">Pendiente</span>';
+        else if (p.estado==='activa')       badge = '<span class="badge badge-oro">En Vivo</span>';
+        else if (p.ganador==='empate')      badge = '<span class="badge badge-azul">⚖️ Empate</span>';
+        else badge = `<span class="badge badge-${p.ganador==='rojo'?'rojo':'verde'}">${p.ganador==='rojo'?'🔴':'🟢'} ${p.ganador.toUpperCase()}</span>`;
+
+        return `
+        <div class="pelea-row">
+          <div class="lado-rojo">
+            <div class="lado-eq text-rojo">🔴 ${p.ladoRojo.equipoNombre}</div>
+            <div class="lado-info">Anillo ${p.ladoRojo.anillo} · ${pesoFmt(p.ladoRojo.peso)}</div>
+            <div class="lado-info">${getPts(state,p.ladoRojo.equipoId)} pts</div>
+          </div>
+          <div class="centro">
+            <div class="p-num">PELEA ${p.numero}</div>
+            <div class="p-ronda">RONDA ${p.ronda}</div>
+            <div class="diff-tag">Δ${diff}g</div>
+            <div style="margin-top:0.3rem">${badge}</div>
+          </div>
+          <div class="lado-verde">
+            <div class="lado-eq text-verde">🟢 ${p.ladoVerde.equipoNombre}</div>
+            <div class="lado-info">Anillo ${p.ladoVerde.anillo} · ${pesoFmt(p.ladoVerde.peso)}</div>
+            <div class="lado-info">${getPts(state,p.ladoVerde.equipoId)} pts</div>
+          </div>
+        </div>`;
+      }).join('');
+  }
+
+  function ejecutarArmar() {
+    const state = DB.load();
+    if (state.equipos.length < 2) { toast('Necesitas al menos 2 equipos','error'); return; }
+
+    state.config = { tolerancia: cfg.tolerancia, ptsVictoria: cfg.ptsVictoria, ptsEmpate: cfg.ptsEmpate };
+
+    let pool = [];
+    state.equipos.forEach(eq => eq.gallos.forEach(g => {
+      if (g.estado==='disponible') pool.push({ ...g, equipoId:eq.id, equipoNombre:eq.nombre });
+    }));
+    if (pool.length < 2) { toast('No hay suficientes gallos disponibles','error'); return; }
+
+    pool.sort((a,b) => a.peso - b.peso);
+    const usados = new Set(), pares = [];
+    for (let i=0; i<pool.length; i++) {
+      if (usados.has(pool[i].id)) continue;
+      for (let j=i+1; j<pool.length; j++) {
+        if (usados.has(pool[j].id)) continue;
+        if (pool[j].equipoId === pool[i].equipoId) continue;
+        if (Math.abs(pool[j].peso - pool[i].peso) <= cfg.tolerancia) {
+          pares.push({ g1:pool[i], g2:pool[j] });
+          usados.add(pool[i].id); usados.add(pool[j].id);
+          break;
+        }
+      }
+    }
+    if (pares.length === 0) {
+      toast(`Sin emparejamientos con tolerancia ±${cfg.tolerancia}g. Aumenta la tolerancia e intenta de nuevo.`, 'error');
+      return;
+    }
+
+    const pxr = Math.max(1, Math.floor(state.equipos.length / 2));
+    state.peleas = pares.map((par,idx) => ({
+      id: idx+1, numero: idx+1,
+      ronda: Math.floor(idx/pxr)+1,
+      ladoRojo:  { equipoId:par.g1.equipoId, equipoNombre:par.g1.equipoNombre, galloId:par.g1.id, anillo:par.g1.anillo, peso:par.g1.peso },
+      ladoVerde: { equipoId:par.g2.equipoId, equipoNombre:par.g2.equipoNombre, galloId:par.g2.id, anillo:par.g2.anillo, peso:par.g2.peso },
+      estado:'pendiente', ganador:null,
+    }));
+
+    DB.save(state);
+    render();
+    toast(`✓ ${pares.length} peleas armadas · ±${cfg.tolerancia}g · Victoria=${cfg.ptsVictoria}pts · Empate=${cfg.ptsEmpate}pt`, 'success');
+  }
+
+  render();
+</script>
+</body>
+</html>
