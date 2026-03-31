@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1.0">
+  <title>Ciudades — Arena de Gallos</title>
+  <link rel="stylesheet" href="../css/styles.css">
+  <style>
+    .tab-bar { display:flex; border-bottom:1px solid var(--gris-border); margin-bottom:1.5rem; }
+    .tab-btn { font-family:'Oswald',sans-serif; font-size:0.78rem; letter-spacing:2px; text-transform:uppercase; padding:0.65rem 1.2rem; background:none; border:none; color:var(--texto-dim); cursor:pointer; border-bottom:2px solid transparent; margin-bottom:-1px; transition:all 0.15s; }
+    .tab-btn.active { color:var(--oro); border-bottom-color:var(--oro); }
+    .tab-pane { display:none; }
+    .tab-pane.active { display:block; }
+
+    .item-list { display:flex; flex-direction:column; gap:0.5rem; }
+    .list-item {
+      display:flex; align-items:center; justify-content:space-between;
+      background:var(--gris-card); border:1px solid var(--gris-border); border-radius:3px;
+      padding:0.7rem 1rem; transition:border-color 0.15s;
+    }
+    .list-item:hover { border-color:rgba(212,160,23,0.2); }
+    .list-item-name { font-family:'Oswald',sans-serif; font-size:0.95rem; letter-spacing:0.5px; }
+    .list-item-meta { font-size:0.75rem; color:var(--texto-dim); margin-top:0.1rem; }
+    .inline-add { display:flex; gap:0.6rem; align-items:flex-end; }
+    .inline-add .form-group { flex:1; margin:0; }
+
+    .empty-state { text-align:center; padding:2.5rem; color:var(--texto-dim); font-family:'Oswald',sans-serif; font-size:0.82rem; letter-spacing:2px; text-transform:uppercase; }
+  </style>
+</head>
+<body class="bg-main">
+<div id="toast-wrap"></div>
+<div class="admin-layout">
+  <div id="sidebar-host"></div>
+  <main class="admin-main">
+
+    <div class="page-header">
+      <div>
+        <div class="page-title">Ciudades &amp; Palenques</div>
+        <div class="page-desc">Catálogo de ubicaciones registradas en el sistema</div>
+      </div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="tab-bar">
+      <button class="tab-btn active" onclick="switchTab('t-ciudades',this)">🏙 Ciudades</button>
+      <button class="tab-btn" onclick="switchTab('t-palenques',this)">🏛 Palenques</button>
+      <button class="tab-btn" onclick="switchTab('t-estados',this)">📍 Estados</button>
+    </div>
+
+    <!-- TAB: Ciudades -->
+    <div class="tab-pane active" id="t-ciudades">
+      <div class="card card-accent mb-3">
+        <div class="text-xs text-dim font-oswald tracking-wide mb-2">REGISTRAR NUEVA CIUDAD</div>
+        <div class="inline-add">
+          <div class="form-group">
+            <label>Nombre de la ciudad</label>
+            <input class="form-control" id="inp-ciudad" type="text" placeholder="Ej: Tulancingo de Bravo" onkeydown="if(event.key==='Enter')guardarCiudad()">
+          </div>
+          <div class="form-group" style="max-width:180px">
+            <label>Estado</label>
+            <select class="form-control" id="sel-estado-ciudad"></select>
+          </div>
+          <button class="btn btn-oro" onclick="guardarCiudad()">+ AGREGAR</button>
+        </div>
+      </div>
+      <div id="list-ciudades" class="item-list"></div>
+    </div>
+
+    <!-- TAB: Palenques -->
+    <div class="tab-pane" id="t-palenques">
+      <div class="card card-accent mb-3">
+        <div class="text-xs text-dim font-oswald tracking-wide mb-2">REGISTRAR NUEVO PALENQUE</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:0.7rem;align-items:flex-end">
+          <div class="form-group" style="margin:0">
+            <label>Nombre del palenque</label>
+            <input class="form-control" id="inp-palenque" type="text" placeholder="Ej: Palenque La Feria">
+          </div>
+          <div class="form-group" style="margin:0">
+            <label>Ciudad</label>
+            <select class="form-control" id="sel-ciudad-palenque">
+              <option value="">— Selecciona ciudad —</option>
+            </select>
+          </div>
+          <button class="btn btn-oro" onclick="guardarPalenque()">+ AGREGAR</button>
+        </div>
+        <div class="form-group mt-2">
+          <label>Dirección (opcional)</label>
+          <input class="form-control" id="inp-pal-dir" type="text" placeholder="Calle y número">
+        </div>
+      </div>
+      <div id="list-palenques" class="item-list"></div>
+    </div>
+
+    <!-- TAB: Estados -->
+    <div class="tab-pane" id="t-estados">
+      <div class="alert alert-info show" style="margin-bottom:1rem">
+        📍 Los 32 estados de México ya están precargados en el sistema. Puedes ver el listado completo aquí.
+      </div>
+      <div id="list-estados" class="item-list"></div>
+    </div>
+
+  </main>
+</div>
+
+<script src="../js/db.js"></script>
+<script src="../js/sidebar.js"></script>
+<script>
+  requireAuth('superadmin');
+  injectSidebar('ciudades');
+
+  function switchTab(id, btn) {
+    document.querySelectorAll('.tab-pane').forEach(p=>p.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    btn.classList.add('active');
+  }
+
+  function render() {
+    const state = DB.load();
+
+    // ── Ciudades
+    const selEstCiu = document.getElementById('sel-estado-ciudad');
+    selEstCiu.innerHTML = '<option value="">— Estado —</option>';
+    (state.estados||[]).forEach(e => {
+      const o = document.createElement('option'); o.value=e; o.textContent=e; selEstCiu.appendChild(o);
+    });
+
+    const listCiu = document.getElementById('list-ciudades');
+    const cius = state.ciudades||[];
+    listCiu.innerHTML = cius.length===0
+      ? '<div class="empty-state">Sin ciudades registradas — agrega la primera arriba</div>'
+      : cius.map((c,i) => `
+        <div class="list-item">
+          <div>
+            <div class="list-item-name">🏙 ${c.nombre}</div>
+            <div class="list-item-meta">${c.estado}</div>
+          </div>
+          <button class="btn btn-ghost btn-sm" onclick="eliminarCiudad(${i})">🗑</button>
+        </div>`).join('');
+
+    // ── Palenques
+    const selCiuPal = document.getElementById('sel-ciudad-palenque');
+    selCiuPal.innerHTML = '<option value="">— Ciudad —</option>';
+    cius.forEach(c => {
+      const o = document.createElement('option'); o.value=c.nombre; o.textContent=`${c.nombre} (${c.estado})`; selCiuPal.appendChild(o);
+    });
+
+    const listPal = document.getElementById('list-palenques');
+    const pals = state.palenques||[];
+    listPal.innerHTML = pals.length===0
+      ? '<div class="empty-state">Sin palenques registrados</div>'
+      : pals.map((p,i) => `
+        <div class="list-item">
+          <div>
+            <div class="list-item-name">🏛 ${p.nombre}</div>
+            <div class="list-item-meta">${p.ciudad||'—'} ${p.direccion?'· '+p.direccion:''}</div>
+          </div>
+          <button class="btn btn-ghost btn-sm" onclick="eliminarPalenque(${i})">🗑</button>
+        </div>`).join('');
+
+    // ── Estados (solo lectura)
+    const listEst = document.getElementById('list-estados');
+    listEst.innerHTML = (state.estados||[]).map((e,i) => `
+      <div class="list-item">
+        <div class="list-item-name">📍 ${e}</div>
+        <span class="badge badge-gris">${i+1}</span>
+      </div>`).join('');
+  }
+
+  function guardarCiudad() {
+    const nombre = document.getElementById('inp-ciudad').value.trim();
+    const estado = document.getElementById('sel-estado-ciudad').value;
+    if (!nombre) { toast('Escribe el nombre de la ciudad','error'); return; }
+    if (!estado) { toast('Selecciona un estado','error'); return; }
+    const state = DB.load();
+    state.ciudades = state.ciudades||[];
+    if (state.ciudades.find(c=>c.nombre.toLowerCase()===nombre.toLowerCase())) {
+      toast('Esa ciudad ya existe','error'); return;
+    }
+    state.ciudades.push({ nombre, estado });
+    DB.save(state);
+    document.getElementById('inp-ciudad').value='';
+    render();
+    toast(`Ciudad "${nombre}, ${estado}" registrada ✓`,'success');
+  }
+
+  function eliminarCiudad(idx) {
+    const state = DB.load();
+    const c = state.ciudades[idx];
+    state.ciudades.splice(idx,1);
+    DB.save(state);
+    render();
+    toast(`Ciudad "${c.nombre}" eliminada`,'error');
+  }
+
+  function guardarPalenque() {
+    const nombre  = document.getElementById('inp-palenque').value.trim();
+    const ciudad  = document.getElementById('sel-ciudad-palenque').value;
+    const dir     = document.getElementById('inp-pal-dir').value.trim();
+    if (!nombre) { toast('Escribe el nombre del palenque','error'); return; }
+    const state = DB.load();
+    state.palenques = state.palenques||[];
+    state.palenques.push({ nombre, ciudad, direccion:dir });
+    DB.save(state);
+    document.getElementById('inp-palenque').value='';
+    document.getElementById('inp-pal-dir').value='';
+    render();
+    toast(`Palenque "${nombre}" registrado ✓`,'success');
+  }
+
+  function eliminarPalenque(idx) {
+    const state = DB.load();
+    const p = state.palenques[idx];
+    state.palenques.splice(idx,1);
+    DB.save(state);
+    render();
+    toast(`Palenque "${p.nombre}" eliminado`,'error');
+  }
+
+  render();
+</script>
+</body>
+</html>

@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1.0">
+  <title>Temporadas — Arena de Gallos</title>
+  <link rel="stylesheet" href="../css/styles.css">
+  <style>
+    .temp-card {
+      background:var(--gris-card); border:1px solid var(--gris-border); border-radius:3px;
+      padding:1.1rem 1.3rem; margin-bottom:0.7rem; display:flex; align-items:center; justify-content:space-between;
+      transition:border-color 0.15s;
+    }
+    .temp-card.activa { border-color:var(--oro); background:rgba(212,160,23,0.04); }
+    .temp-nombre { font-family:'Oswald',sans-serif; font-size:1.05rem; font-weight:600; letter-spacing:1px; }
+    .temp-meta { font-size:0.75rem; color:var(--texto-dim); margin-top:0.2rem; }
+    .temp-actions { display:flex; gap:0.5rem; align-items:center; }
+    .inline-add { display:grid; grid-template-columns:1fr 1fr 1fr auto; gap:0.7rem; align-items:flex-end; }
+    @media(max-width:700px){ .inline-add { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body class="bg-main">
+<div id="toast-wrap"></div>
+<div class="admin-layout">
+  <div id="sidebar-host"></div>
+  <main class="admin-main">
+
+    <div class="page-header">
+      <div>
+        <div class="page-title">Temporadas</div>
+        <div class="page-desc">Registro y gestión de temporadas del palenque</div>
+      </div>
+    </div>
+
+    <!-- Agregar -->
+    <div class="card card-accent mb-3">
+      <div class="text-xs text-dim font-oswald tracking-wide mb-2">NUEVA TEMPORADA</div>
+      <div class="inline-add">
+        <div class="form-group" style="margin:0">
+          <label>Nombre / Año</label>
+          <input class="form-control" id="inp-temp-nombre" type="text" placeholder="Ej: Temporada 2025">
+        </div>
+        <div class="form-group" style="margin:0">
+          <label>Fecha inicio</label>
+          <input class="form-control" id="inp-temp-inicio" type="date">
+        </div>
+        <div class="form-group" style="margin:0">
+          <label>Fecha fin</label>
+          <input class="form-control" id="inp-temp-fin" type="date">
+        </div>
+        <button class="btn btn-oro" onclick="guardarTemporada()">+ AGREGAR</button>
+      </div>
+    </div>
+
+    <div id="list-temporadas"></div>
+
+  </main>
+</div>
+
+<script src="../js/db.js"></script>
+<script src="../js/sidebar.js"></script>
+<script>
+  requireAuth('superadmin');
+  injectSidebar('temporada');
+
+  function render() {
+    const state = DB.load();
+    const temps = state.temporadas||[];
+    const el = document.getElementById('list-temporadas');
+    if (!temps.length) {
+      el.innerHTML = '<div style="text-align:center;padding:2.5rem;color:var(--texto-dim);font-family:\'Oswald\',sans-serif;font-size:0.82rem;letter-spacing:2px;text-transform:uppercase">Sin temporadas registradas</div>';
+      return;
+    }
+    el.innerHTML = [...temps].reverse().map((t,ri) => {
+      const i = temps.length-1-ri;
+      return `
+      <div class="temp-card ${t.activa?'activa':''}">
+        <div>
+          <div class="temp-nombre">📅 ${t.nombre} ${t.activa?'<span class="badge badge-oro" style="margin-left:0.5rem">ACTIVA</span>':''}</div>
+          <div class="temp-meta">${t.inicio||'—'} al ${t.fin||'—'} · ${t.peleas||0} peleas · ${t.equipos||0} equipos</div>
+        </div>
+        <div class="temp-actions">
+          ${!t.activa?`<button class="btn btn-oro btn-sm" onclick="activarTemporada(${i})">✓ Activar</button>`:'<span class="text-xs text-dim">Temporada actual</span>'}
+          <button class="btn btn-ghost btn-sm" onclick="eliminarTemporada(${i})">🗑</button>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  function guardarTemporada() {
+    const nombre = document.getElementById('inp-temp-nombre').value.trim();
+    const inicio = document.getElementById('inp-temp-inicio').value;
+    const fin    = document.getElementById('inp-temp-fin').value;
+    if (!nombre) { toast('Ingresa el nombre de la temporada','error'); return; }
+    const state = DB.load();
+    state.temporadas = state.temporadas||[];
+    state.temporadas.push({ nombre, inicio, fin, activa:false, peleas:0, equipos:0 });
+    DB.save(state);
+    document.getElementById('inp-temp-nombre').value='';
+    render();
+    toast(`Temporada "${nombre}" registrada ✓`,'success');
+  }
+
+  function activarTemporada(idx) {
+    const state = DB.load();
+    state.temporadas.forEach((t,i) => t.activa = i===idx);
+    // Actualizar palenque con la temporada activa
+    state.palenque = state.palenque||{};
+    state.palenque.temporada = state.temporadas[idx].nombre;
+    DB.save(state);
+    render();
+    toast(`Temporada "${state.temporadas[idx].nombre}" activada`,'success');
+  }
+
+  function eliminarTemporada(idx) {
+    const state = DB.load();
+    const t = state.temporadas[idx];
+    if (t.activa) { toast('No puedes eliminar la temporada activa','error'); return; }
+    state.temporadas.splice(idx,1);
+    DB.save(state);
+    render();
+    toast(`Temporada eliminada`,'error');
+  }
+
+  render();
+</script>
+</body>
+</html>

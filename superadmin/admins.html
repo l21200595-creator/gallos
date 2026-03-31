@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1.0">
+  <title>Administradores — Arena de Gallos</title>
+  <link rel="stylesheet" href="../css/styles.css">
+  <style>
+    .admin-card {
+      background:var(--gris-card); border:1px solid var(--gris-border); border-radius:3px;
+      padding:1rem 1.2rem; display:flex; align-items:center; gap:1rem;
+      margin-bottom:0.6rem; transition:border-color 0.15s;
+    }
+    .admin-card:hover { border-color:rgba(212,160,23,0.2); }
+    .admin-avatar {
+      width:42px; height:42px; border-radius:50%; flex-shrink:0;
+      display:flex; align-items:center; justify-content:center; font-size:1.2rem;
+    }
+    .av-super { background:rgba(192,57,43,0.15); border:1px solid rgba(192,57,43,0.3); }
+    .av-admin { background:rgba(212,160,23,0.12); border:1px solid rgba(212,160,23,0.25); }
+    .admin-info { flex:1; min-width:0; }
+    .admin-nombre { font-family:'Oswald',sans-serif; font-size:1rem; font-weight:600; letter-spacing:0.5px; }
+    .admin-user { font-size:0.75rem; color:var(--texto-dim); margin-top:0.1rem; }
+    .admin-actions { display:flex; gap:0.5rem; flex-shrink:0; }
+    .role-pill {
+      font-family:'Oswald',sans-serif; font-size:0.65rem; letter-spacing:1.5px;
+      text-transform:uppercase; padding:0.2rem 0.6rem; border-radius:20px;
+    }
+    .rp-super { background:rgba(192,57,43,0.15); color:var(--rojo-bright); border:1px solid rgba(192,57,43,0.3); }
+    .rp-admin { background:rgba(212,160,23,0.12); color:var(--oro); border:1px solid rgba(212,160,23,0.25); }
+    .section-title { font-family:'Oswald',sans-serif; font-size:0.7rem; letter-spacing:2.5px; text-transform:uppercase; color:var(--texto-dim); margin-bottom:0.7rem; margin-top:1.5rem; padding-bottom:0.4rem; border-bottom:1px solid var(--gris-border); }
+    .section-title:first-child { margin-top:0; }
+  </style>
+</head>
+<body class="bg-main">
+<div id="toast-wrap"></div>
+
+<!-- Modal: nuevo admin -->
+<div class="modal-bg" id="modal-nuevo-admin">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3 id="modal-admin-title">Nuevo Administrador</h3>
+      <button class="modal-close" onclick="closeModal('modal-nuevo-admin')">✕</button>
+    </div>
+    <div class="alert alert-error" id="err-admin"></div>
+    <div class="form-group">
+      <label>Nombre completo</label>
+      <input class="form-control" id="m-nombre" type="text" placeholder="Nombre del administrador">
+    </div>
+    <div class="form-group">
+      <label>Usuario (sin espacios)</label>
+      <input class="form-control" id="m-user" type="text" placeholder="usuario_admin">
+    </div>
+    <div class="form-group">
+      <label>Contraseña</label>
+      <input class="form-control" id="m-pass" type="password" placeholder="Mínimo 6 caracteres">
+    </div>
+    <div class="form-group">
+      <label>Tipo de administrador</label>
+      <select class="form-control" id="m-role">
+        <option value="admin">👑 Administrador de Peleas</option>
+        <option value="superadmin">🔴 Super Administrador</option>
+      </select>
+    </div>
+    <button class="btn btn-oro btn-full mt-2" onclick="guardarAdmin()">✓ CREAR ADMINISTRADOR</button>
+  </div>
+</div>
+
+<!-- Modal: cambiar contraseña -->
+<div class="modal-bg" id="modal-cambiar-pass">
+  <div class="modal-box" style="max-width:380px">
+    <div class="modal-header">
+      <h3>Cambiar Contraseña</h3>
+      <button class="modal-close" onclick="closeModal('modal-cambiar-pass')">✕</button>
+    </div>
+    <input type="hidden" id="cp-user-id">
+    <div class="form-group">
+      <label>Nueva contraseña</label>
+      <input class="form-control" id="cp-pass" type="password" placeholder="Mínimo 6 caracteres">
+    </div>
+    <button class="btn btn-oro btn-full mt-1" onclick="cambiarPass()">GUARDAR</button>
+  </div>
+</div>
+
+<div class="admin-layout">
+  <div id="sidebar-host"></div>
+  <main class="admin-main">
+
+    <div class="page-header">
+      <div>
+        <div class="page-title">Administradores</div>
+        <div class="page-desc">Gestiona los super admins y admins de peleas del sistema</div>
+      </div>
+      <button class="btn btn-oro" onclick="openModal('modal-nuevo-admin')">+ NUEVO ADMIN</button>
+    </div>
+
+    <!-- Super admins -->
+    <div class="section-title">🔴 Super Administradores</div>
+    <div id="list-superadmins"></div>
+
+    <!-- Admins de peleas -->
+    <div class="section-title">👑 Administradores de Peleas</div>
+    <div id="list-admins"></div>
+
+    <!-- Info de permisos -->
+    <div style="margin-top:2rem;display:grid;grid-template-columns:1fr 1fr;gap:1rem">
+      <div class="card" style="border-color:rgba(192,57,43,0.25)">
+        <div style="font-family:'Oswald',sans-serif;font-size:0.75rem;letter-spacing:2px;color:var(--rojo-bright);text-transform:uppercase;margin-bottom:0.8rem">🔴 Super Admin — Permisos</div>
+        <div style="font-size:0.82rem;color:var(--texto-dim);line-height:1.8">
+          ✓ Configurar nombre del palenque<br>
+          ✓ Registrar ciudades y estados<br>
+          ✓ Gestionar temporadas<br>
+          ✓ Crear y gestionar administradores<br>
+          ✓ Ver todos los reportes
+        </div>
+      </div>
+      <div class="card" style="border-color:rgba(212,160,23,0.25)">
+        <div style="font-family:'Oswald',sans-serif;font-size:0.75rem;letter-spacing:2px;color:var(--oro);text-transform:uppercase;margin-bottom:0.8rem">👑 Admin Peleas — Permisos</div>
+        <div style="font-size:0.82rem;color:var(--texto-dim);line-height:1.8">
+          ✓ Registrar equipos y gallos<br>
+          ✓ Armar peleas (tolerancia y puntos)<br>
+          ✓ Control en vivo (iniciar, declarar ganador)<br>
+          ✓ Gestionar usuarios y créditos<br>
+          ✓ Ver tabla general y videos
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script src="../js/db.js"></script>
+<script src="../js/sidebar.js"></script>
+<script>
+  requireAuth('superadmin');
+  injectSidebar('admins');
+
+  function render() {
+    const state = DB.load();
+    const superAdmins = state.users.filter(u=>u.role==='superadmin');
+    const admins      = state.users.filter(u=>u.role==='admin');
+    const session     = DB.getSession();
+
+    const cardHTML = (u) => `
+      <div class="admin-card">
+        <div class="admin-avatar ${u.role==='superadmin'?'av-super':'av-admin'}">${u.role==='superadmin'?'🔴':'👑'}</div>
+        <div class="admin-info">
+          <div class="admin-nombre">${u.nombre} <span class="role-pill ${u.role==='superadmin'?'rp-super':'rp-admin'}">${u.role==='superadmin'?'Super Admin':'Admin Peleas'}</span></div>
+          <div class="admin-user">@${u.username} · ID #${u.id}</div>
+        </div>
+        <div class="admin-actions">
+          <button class="btn btn-dark btn-sm" onclick="abrirCambiarPass(${u.id})">🔑 Pass</button>
+          ${u.id!==session.id?`<button class="btn btn-ghost btn-sm" onclick="eliminarAdmin(${u.id})">🗑</button>`:'<span class="text-xs text-dim">(tú)</span>'}
+        </div>
+      </div>`;
+
+    document.getElementById('list-superadmins').innerHTML = superAdmins.map(cardHTML).join('') ||
+      '<div style="color:var(--texto-dim);font-size:0.82rem;padding:0.5rem 0">Sin super admins adicionales</div>';
+    document.getElementById('list-admins').innerHTML = admins.map(cardHTML).join('') ||
+      '<div style="color:var(--texto-dim);font-size:0.82rem;padding:0.5rem 0">Sin administradores de peleas registrados</div>';
+  }
+
+  function guardarAdmin() {
+    const nombre = document.getElementById('m-nombre').value.trim();
+    const user   = document.getElementById('m-user').value.trim();
+    const pass   = document.getElementById('m-pass').value;
+    const role   = document.getElementById('m-role').value;
+    const err    = document.getElementById('err-admin');
+    err.classList.remove('show');
+
+    if (!nombre||!user||!pass) { err.textContent='Completa todos los campos'; err.classList.add('show'); return; }
+    if (user.includes(' ')) { err.textContent='El usuario no puede tener espacios'; err.classList.add('show'); return; }
+    if (pass.length<6) { err.textContent='La contraseña debe tener mínimo 6 caracteres'; err.classList.add('show'); return; }
+
+    const state = DB.load();
+    if (state.users.find(u=>u.username===user)) { err.textContent='Ese usuario ya existe'; err.classList.add('show'); return; }
+
+    state.users.push({ id:state.nextUserId++, username:user, password:pass, nombre, role, credits:999999 });
+    DB.save(state);
+    closeModal('modal-nuevo-admin');
+    document.getElementById('m-nombre').value='';
+    document.getElementById('m-user').value='';
+    document.getElementById('m-pass').value='';
+    render();
+    toast(`Admin "${nombre}" creado ✓`,'success');
+  }
+
+  function eliminarAdmin(userId) {
+    const state = DB.load();
+    const u = state.users.find(u=>u.id===userId);
+    if (!confirm(`¿Eliminar al administrador "${u.nombre}"?`)) return;
+    state.users = state.users.filter(u=>u.id!==userId);
+    DB.save(state);
+    render();
+    toast(`Admin "${u.nombre}" eliminado`,'error');
+  }
+
+  function abrirCambiarPass(userId) {
+    document.getElementById('cp-user-id').value = userId;
+    document.getElementById('cp-pass').value = '';
+    openModal('modal-cambiar-pass');
+  }
+
+  function cambiarPass() {
+    const userId = parseInt(document.getElementById('cp-user-id').value);
+    const pass   = document.getElementById('cp-pass').value;
+    if (pass.length<6) { toast('Mínimo 6 caracteres','error'); return; }
+    const state = DB.load();
+    const u = state.users.find(u=>u.id===userId);
+    u.password = pass;
+    DB.save(state);
+    closeModal('modal-cambiar-pass');
+    toast(`Contraseña de "${u.nombre}" actualizada ✓`,'success');
+  }
+
+  render();
+</script>
+</body>
+</html>

@@ -110,14 +110,15 @@
       </button>
 
       <div class="flex justify-between mt-2" style="font-size:0.82rem">
-        <a href="auth/Registro.html" class="btn btn-ghost btn-sm">Crear cuenta</a>
-        <a href="auth/Olvide.html"   class="btn btn-ghost btn-sm">Olvidé mi contraseña</a>
+        <a href="auth/registro.html" class="btn btn-ghost btn-sm">Crear cuenta</a>
+        <a href="auth/olvide.html"   class="btn btn-ghost btn-sm">Olvidé mi contraseña</a>
       </div>
 
       <div class="divider">ACCESO RÁPIDO</div>
 
       <div class="demo-row">
-        <button class="demo-btn" onclick="demo('admin','admin123')">👑 Admin</button>
+        <button class="demo-btn" onclick="demo('superadmin','super123')">🔴 Super Admin</button>
+        <button class="demo-btn" onclick="demo('admin','admin123')">👑 Admin Peleas</button>
         <button class="demo-btn" onclick="demo('juan','123456')">👤 Juan (5k)</button>
         <button class="demo-btn" onclick="demo('carlos','123456')">👤 Carlos (0 cr)</button>
         <button class="demo-btn" onclick="demo('maria','123456')">👤 María (12k)</button>
@@ -131,7 +132,9 @@
     (function(){
       const s = DB.getSession();
       if (s) {
-        window.location.href = s.role==='admin' ? 'admin/equipos.html' : 'user/arena.html';
+        if (s.role==='superadmin') window.location.href = 'superadmin/palenque.html';
+        else if (s.role==='admin')  window.location.href = 'admin/equipos.html';
+        else                        window.location.href = 'user/arena.html';
       }
     })();
 
@@ -146,7 +149,9 @@
       if (!user) { err.classList.add('show'); return; }
 
       DB.setSession(user);
-      window.location.href = user.role==='admin' ? 'admin/equipos.html' : 'user/arena.html';
+      if (user.role==='superadmin') window.location.href = 'superadmin/palenque.html';
+      else if (user.role==='admin')  window.location.href = 'admin/equipos.html';
+      else                           window.location.href = 'user/arena.html';
     }
 
     function demo(user, pass) {
